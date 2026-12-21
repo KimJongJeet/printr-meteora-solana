@@ -2,7 +2,7 @@ use anchor_lang::prelude::*;
 use anchor_lang::system_program;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
 
-declare_id!("PrntrProt1111111111111111111111111111111111");
+declare_id!("56S93tnBR4NDR4tvwcsqJgvuGqhHyhnezZcjgdZ5NHV9");
 
 /// Fixed-point reward accumulator precision (1e12).
 pub const PRECISION: u128 = 1_000_000_000_000u128;

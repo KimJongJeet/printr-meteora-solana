@@ -5,11 +5,11 @@ import type {
 } from '@/types/printr';
 
 /**
- * Valid 32-byte Base58 placeholder Program ID for `printr_protocol`.
- * Replace via `NEXT_PUBLIC_PRINTR_PROGRAM_ID` once deployed to Devnet / Mainnet-Beta.
+ * Live deployed Program ID for `printr_protocol` on Solana Devnet (`56S93tnBR4NDR4tvwcsqJgvuGqhHyhnezZcjgdZ5NHV9`).
+ * Override per network via `NEXT_PUBLIC_PRINTR_DEVNET_PROGRAM_ID` / `NEXT_PUBLIC_PRINTR_MAINNET_PROGRAM_ID`.
  */
 export const PRINTR_PROTOCOL_REFERENCE_PROGRAM_ID_STR =
-  'PrntrProt1111111111111111111111111111111111';
+  '56S93tnBR4NDR4tvwcsqJgvuGqhHyhnezZcjgdZ5NHV9';
 
 export const PRINTR_PROTOCOL_PRECISION = 1_000_000_000_000n;
 export const PRINTR_PROTOCOL_MULTIPLIER_DENOM = 100n;

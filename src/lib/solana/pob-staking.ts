@@ -11,7 +11,8 @@ import {
   getAssociatedTokenAddressSync,
   TOKEN_PROGRAM_ID,
 } from '@solana/spl-token';
-import type { StakingLockDays } from '@/types/printr';
+import type { SolanaNetwork, StakingLockDays } from '@/types/printr';
+import { getPrintrProgramId } from './printr-protocol';
 import {
   POB_ACCOUNT_SIZES,
   POB_LOCK_TIER_MULTIPLIER_BPS,
@@ -38,24 +39,23 @@ export const POB_REFERENCE_PROGRAM_ID = new PublicKey(
  * Returns `null` when unset or invalid so the UI falls back cleanly while
  * still exposing deterministic PDA previews.
  */
-export function getPobProgramId(): PublicKey | null {
-  const candidates = [
-    process.env.NEXT_PUBLIC_PRINTR_PROGRAM_ID?.trim(),
-    process.env.NEXT_PUBLIC_POB_STAKING_PROGRAM_ID?.trim(),
-  ];
-  for (const raw of candidates) {
-    if (!raw) continue;
+export function getPobProgramId(network?: SolanaNetwork): PublicKey | null {
+  const protocolId = getPrintrProgramId(network);
+  if (protocolId) return protocolId;
+
+  const raw = process.env.NEXT_PUBLIC_POB_STAKING_PROGRAM_ID?.trim();
+  if (raw) {
     try {
       return new PublicKey(raw);
     } catch {
-      // Invalid key — try fallback env var
+      // Invalid key
     }
   }
   return null;
 }
 
-export function isOnChainPobConfigured(): boolean {
-  return getPobProgramId() !== null;
+export function isOnChainPobConfigured(network?: SolanaNetwork): boolean {
+  return getPobProgramId(network) !== null;
 }
 
 function resolveProgramId(programId?: PublicKey | string | null): PublicKey {

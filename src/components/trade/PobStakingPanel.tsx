@@ -128,9 +128,9 @@ export function PobStakingPanel({
   } | null>(null);
 
   // On-chain Proof-of-Belief vault state
-  const configuredProgramId = useMemo(() => getPobProgramId(), []);
-  const protocolConfigured = useMemo(() => isPrintrProtocolConfigured(), []);
-  const liveAnchorMode = Boolean(isOnChainPobConfigured() && token.isOnChain);
+  const configuredProgramId = useMemo(() => getPobProgramId(network), [network]);
+  const protocolConfigured = useMemo(() => isPrintrProtocolConfigured(network), [network]);
+  const liveAnchorMode = Boolean(isOnChainPobConfigured(network) && token.isOnChain);
 
   const pdaBundle = useMemo(() => {
     try {

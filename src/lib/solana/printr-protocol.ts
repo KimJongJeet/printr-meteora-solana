@@ -5,7 +5,7 @@ import {
   Transaction,
   TransactionInstruction,
 } from '@solana/web3.js';
-import type { FeeSinkModel, LaunchProfileId } from '@/types/printr';
+import type { FeeSinkModel, LaunchProfileId, SolanaNetwork } from '@/types/printr';
 import {
   PRINTR_ACCOUNT_SIZES,
   PRINTR_FEE_SINK_TO_U8,
@@ -62,21 +62,44 @@ export const U8_TO_PROFILE_ID: Record<number, LaunchProfileId> = {
 };
 
 /**
- * Reads and validates `process.env.NEXT_PUBLIC_PRINTR_PROGRAM_ID`.
- * Returns `null` when unset or invalid.
+ * Resolves the live `printr-protocol` Program ID for a given Solana network.
+ * - On `devnet`: uses `NEXT_PUBLIC_PRINTR_DEVNET_PROGRAM_ID`, `NEXT_PUBLIC_PRINTR_PROGRAM_ID`,
+ *   or the live deployed Devnet Program ID (`56S93tnBR4NDR4tvwcsqJgvuGqhHyhnezZcjgdZ5NHV9`).
+ * - On `mainnet-beta`: uses `NEXT_PUBLIC_PRINTR_MAINNET_PROGRAM_ID` or `NEXT_PUBLIC_PRINTR_PROGRAM_ID`
+ *   (returns `null` until deployed on Mainnet so Mainnet launches never revert).
  */
-export function getPrintrProgramId(): PublicKey | null {
-  const raw = process.env.NEXT_PUBLIC_PRINTR_PROGRAM_ID?.trim();
-  if (!raw) return null;
-  try {
-    return new PublicKey(raw);
-  } catch {
-    return null;
+export function getPrintrProgramId(network?: SolanaNetwork): PublicKey | null {
+  const candidates: Array<string | undefined> =
+    network === 'devnet'
+      ? [
+          process.env.NEXT_PUBLIC_PRINTR_DEVNET_PROGRAM_ID?.trim(),
+          process.env.NEXT_PUBLIC_PRINTR_PROGRAM_ID?.trim(),
+          PRINTR_PROTOCOL_REFERENCE_PROGRAM_ID_STR,
+        ]
+      : network === 'mainnet-beta'
+        ? [
+            process.env.NEXT_PUBLIC_PRINTR_MAINNET_PROGRAM_ID?.trim(),
+            process.env.NEXT_PUBLIC_PRINTR_PROGRAM_ID?.trim(),
+          ]
+        : [
+            process.env.NEXT_PUBLIC_PRINTR_PROGRAM_ID?.trim(),
+            process.env.NEXT_PUBLIC_PRINTR_DEVNET_PROGRAM_ID?.trim(),
+            PRINTR_PROTOCOL_REFERENCE_PROGRAM_ID_STR,
+          ];
+
+  for (const raw of candidates) {
+    if (!raw) continue;
+    try {
+      return new PublicKey(raw);
+    } catch {
+      // Try next candidate
+    }
   }
+  return null;
 }
 
-export function isPrintrProtocolConfigured(): boolean {
-  return getPrintrProgramId() !== null;
+export function isPrintrProtocolConfigured(network?: SolanaNetwork): boolean {
+  return getPrintrProgramId(network) !== null;
 }
 
 function resolveProgramId(programId?: PublicKey): PublicKey {

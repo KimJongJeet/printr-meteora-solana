@@ -28,7 +28,7 @@ import {
   buildRegisterLaunchIx,
   deriveFeeRouterPda,
   deriveLaunchRecordPda,
-  isPrintrProtocolConfigured,
+  getPrintrProgramId,
 } from './printr-protocol';
 
 export interface PrintrLaunchParams {
@@ -188,12 +188,13 @@ export async function launchPrintrToken(
     configKeypair.publicKey
   );
 
-  const protocolEnabled = isPrintrProtocolConfigured();
+  const protocolProgramId = getPrintrProgramId(network);
+  const protocolEnabled = protocolProgramId !== null;
   const feeRouterPda = protocolEnabled
-    ? deriveFeeRouterPda(baseMintKeypair.publicKey)[0]
+    ? deriveFeeRouterPda(baseMintKeypair.publicKey, protocolProgramId)[0]
     : undefined;
   const launchRecordPda = protocolEnabled
-    ? deriveLaunchRecordPda(baseMintKeypair.publicKey)[0]
+    ? deriveLaunchRecordPda(baseMintKeypair.publicKey, protocolProgramId)[0]
     : undefined;
   const effectiveFeeClaimer =
     customFeeClaimer ?? feeRouterPda ?? PRINTR_FEE_CLAIMER;
@@ -270,7 +271,7 @@ export async function launchPrintrToken(
   createPoolWithFirstBuyTx.feePayer = walletPublicKey;
 
   let followUpRegisterTx: Transaction | null = null;
-  if (protocolEnabled) {
+  if (protocolEnabled && protocolProgramId) {
     const registerIx = await buildRegisterLaunchIx({
       payer: walletPublicKey,
       baseMint: baseMintKeypair.publicKey,
@@ -279,6 +280,7 @@ export async function launchPrintrToken(
       quoteMint,
       feeSink: params.feeSink,
       profileId: params.profileId,
+      programId: protocolProgramId,
     });
 
     const originalIxCount = createPoolWithFirstBuyTx.instructions.length;

@@ -12,7 +12,7 @@ import { fetchPoolLiveState } from '@/lib/solana/fees';
 import { fetchSingleOnChainPoolByMintOrPool } from '@/lib/solana/live-discovery';
 import {
   fetchOnChainPrintrLaunches,
-  isPrintrProtocolConfigured,
+  getPrintrProgramId,
   type DecodedLaunchRecord,
 } from '@/lib/solana/printr-protocol';
 import { getLiveSolPrice } from '@/lib/solana/sol-price';
@@ -111,11 +111,12 @@ export async function GET(request: NextRequest) {
 
   // Merge any on-chain printr-protocol LaunchRecord pools not yet in Neon Postgres
   const discoveredOnChainTokens: PrintrTokenRecord[] = [];
-  if (isPrintrProtocolConfigured()) {
+  const protocolProgramId = getPrintrProgramId(targetNetwork);
+  if (protocolProgramId) {
     try {
       const conn = createRpcConnection(targetNetwork);
       const onChainLaunches = await Promise.race([
-        fetchOnChainPrintrLaunches(conn),
+        fetchOnChainPrintrLaunches(conn, protocolProgramId),
         new Promise<DecodedLaunchRecord[]>((resolve) =>
           setTimeout(() => resolve([]), 3_000)
         ),

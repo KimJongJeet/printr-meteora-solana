@@ -6,13 +6,13 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-printr_protocol = "PrntrProt1111111111111111111111111111111111"
+printr_protocol = "56S93tnBR4NDR4tvwcsqJgvuGqhHyhnezZcjgdZ5NHV9"
 
 [programs.devnet]
-printr_protocol = "PrntrProt1111111111111111111111111111111111"
+printr_protocol = "56S93tnBR4NDR4tvwcsqJgvuGqhHyhnezZcjgdZ5NHV9"
 
 [programs.mainnet]
-printr_protocol = "PrntrProt1111111111111111111111111111111111"
+printr_protocol = "56S93tnBR4NDR4tvwcsqJgvuGqhHyhnezZcjgdZ5NHV9"
 
 [registry]
 url = "https://api.apr.dev"
