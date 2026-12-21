@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
 import {
@@ -34,7 +35,6 @@ const FEE_FILTERS: { id: 'all' | FeeSinkModel; label: string }[] = [
 ];
 
 const QUICK_BUY_PRESETS = [0.1, 0.25, 0.5, 1];
-const DEMO_TRADER = 'PulseQuickBuyer111111111111111111111111111';
 
 function formatCompactUsd(val: number): string {
   if (!Number.isFinite(val)) return '$0';
@@ -220,11 +220,27 @@ function PulseCard({
           type="button"
           disabled={isBuying}
           onClick={() => onQuickBuy(token)}
-          className="flex-1 bg-[#bafa77]/15 hover:bg-[#bafa77]/30 text-[#bafa77] border-b border-[#2b2b2b] flex flex-col items-center justify-center gap-0.5 px-1 transition-colors cursor-pointer disabled:opacity-50"
-          title={`Quick Buy ${quickBuyAmount} ${token.quoteAsset}`}
+          className={`flex-1 border-b border-[#2b2b2b] flex flex-col items-center justify-center gap-0.5 px-1 transition-colors cursor-pointer disabled:opacity-50 ${
+            token.isMigrated
+              ? 'bg-[#00ff94]/12 hover:bg-[#00ff94]/25 text-[#00ff94]'
+              : 'bg-[#bafa77]/15 hover:bg-[#bafa77]/30 text-[#bafa77]'
+          }`}
+          title={
+            token.isMigrated
+              ? `Graduated to Meteora DAMM v2 — open $${token.symbol} terminal`
+              : `On-chain Quick Buy ${quickBuyAmount} ${token.quoteAsset}`
+          }
         >
           {isBuying ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : token.isMigrated ? (
+            <>
+              <span className="inline-flex items-center gap-0.5">
+                <Rocket className="w-3 h-3" />
+                DAMM V2
+              </span>
+              <span className="text-[9px] text-[#f0f0f0]/80">JUPITER</span>
+            </>
           ) : (
             <>
               <span className="inline-flex items-center gap-0.5">
@@ -251,10 +267,13 @@ function PulseCard({
 }
 
 export default function PulsePage() {
+  const router = useRouter();
   const { connection } = useConnection();
   const { publicKey, connected, sendTransaction } = useWallet();
   const { setVisible } = useWalletModal();
   const { network, solPriceUsd } = usePrintrNetwork();
+  const solPriceRef = useRef(solPriceUsd);
+  solPriceRef.current = solPriceUsd;
 
   const [tokens, setTokens] = useState<PrintrTokenRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -281,9 +300,12 @@ export default function PulsePage() {
     async (silent = false) => {
       if (!silent) setLoading(true);
       try {
-        const res = await fetch(`/api/pools?network=${network}&sort=newest`, {
-          cache: 'no-store',
-        });
+        const res = await fetch(
+          `/api/pools?network=${network}&sort=newest&solPriceUsd=${solPriceRef.current}`,
+          {
+            cache: 'no-store',
+          }
+        );
         if (!res.ok) return;
         const data = await res.json();
         if (Array.isArray(data.tokens)) {
@@ -314,78 +336,61 @@ export default function PulsePage() {
   };
 
   const handleQuickBuy = async (token: PrintrTokenRecord) => {
+    // Already-graduated DAMM v2 tokens route to the trading terminal
+    if (token.isMigrated) {
+      router.push(`/trade/${token.mint}`);
+      return;
+    }
+
+    if (!connected || !publicKey) {
+      setVisible(true);
+      return;
+    }
+
     setBuyingMint(token.mint);
     try {
-      if (token.isOnChain) {
-        if (!connected || !publicKey) {
-          setVisible(true);
-          return;
-        }
-        const quoteDecimals = getQuoteDecimals(token.quoteAsset);
-        const q = await quoteDbcSwap({
-          connection,
-          poolAddress: token.poolAddress,
-          amountIn: quickBuyAmt,
-          swapBaseForQuote: false,
-          slippageBps: 200,
-          quoteDecimals,
-          baseDecimals: 6,
-        });
-        const tx = await buildDbcSwapTx({
-          connection,
-          poolAddress: token.poolAddress,
-          owner: publicKey,
-          amountIn: q.amountInRaw,
-          minimumAmountOut: q.minimumAmountOutRaw,
-          swapBaseForQuote: false,
-        });
-        const sig = await sendTransaction(tx, connection);
-        const latest = await connection.getLatestBlockhash('confirmed');
-        await connection.confirmTransaction(
-          { signature: sig, ...latest },
-          'confirmed'
-        );
-        await fetch(`/api/pools/${token.mint}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'trade',
-            side: 'buy',
-            amountQuote: q.amountInUi,
-            amountToken: q.amountOutUi,
-            trader: publicKey.toBase58(),
-            signature: sig,
-            solPriceUsd,
-          }),
-        });
-        showToast(
-          'ok',
-          `On-chain Quick Buy filled: ${quickBuyAmt} ${token.quoteAsset} → $${token.symbol}!`
-        );
-      } else {
-        const unitPriceQuote = Math.max(
-          token.priceQuote || token.priceUsd / Math.max(solPriceUsd, 1),
-          1e-9
-        );
-        const estTokens = quickBuyAmt / unitPriceQuote;
-        const res = await fetch(`/api/pools/${token.mint}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'trade',
-            side: 'buy',
-            amountQuote: quickBuyAmt,
-            amountToken: estTokens,
-            trader: publicKey?.toBase58() ?? DEMO_TRADER,
-            solPriceUsd,
-          }),
-        });
-        if (!res.ok) throw new Error('Quick buy failed');
-        showToast(
-          'ok',
-          `Demo Quick Buy filled: ${quickBuyAmt} ${token.quoteAsset} → $${token.symbol}!`
-        );
-      }
+      const quoteDecimals = getQuoteDecimals(token.quoteAsset);
+      const q = await quoteDbcSwap({
+        connection,
+        poolAddress: token.poolAddress,
+        amountIn: quickBuyAmt,
+        swapBaseForQuote: false,
+        slippageBps: 200,
+        quoteDecimals,
+        baseDecimals: 6,
+      });
+      const tx = await buildDbcSwapTx({
+        connection,
+        poolAddress: token.poolAddress,
+        owner: publicKey,
+        amountIn: q.amountInRaw,
+        minimumAmountOut: q.minimumAmountOutRaw,
+        swapBaseForQuote: false,
+      });
+      const sig = await sendTransaction(tx, connection);
+      const latest = await connection.getLatestBlockhash('confirmed');
+      await connection.confirmTransaction(
+        { signature: sig, ...latest },
+        'confirmed'
+      );
+      await fetch(`/api/pools/${token.mint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'trade',
+          side: 'buy',
+          amountQuote: q.amountInUi,
+          amountToken: q.amountOutUi,
+          trader: publicKey.toBase58(),
+          signature: sig,
+          solPriceUsd,
+          network,
+        }),
+      });
+      showToast(
+        'ok',
+        `On-chain Quick Buy filled: ${quickBuyAmt} ${token.quoteAsset} → $${token.symbol}!`
+      );
 
       setFlashedMint(token.mint);
       setTimeout(() => setFlashedMint(null), 2200);
@@ -393,7 +398,7 @@ export default function PulsePage() {
     } catch (err) {
       showToast(
         'err',
-        err instanceof Error ? err.message : 'Quick buy failed'
+        err instanceof Error ? err.message : 'On-chain Quick Buy failed'
       );
     } finally {
       setBuyingMint(null);

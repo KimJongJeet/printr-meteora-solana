@@ -278,10 +278,13 @@ export function LaunchTokenForm() {
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<LaunchReceiptData | null>(null);
 
-  // Automatically toggle Devnet Fast-Test when switching between devnet/mainnet
+  // Automatically toggle Devnet Fast-Test OFF on mainnet-beta and ON on devnet
   useEffect(() => {
     setDevnetFastTest(network === 'devnet');
   }, [network]);
+
+  // Strict guard: Devnet Fast-Test can ONLY be active on Solana Devnet
+  const isDevnetFastTest = network === 'devnet' && devnetFastTest;
 
   // Debounced Anti-Vamp 48h Lock Check against /api/anti-vamp?symbol=...
   useEffect(() => {
@@ -391,19 +394,19 @@ export function LaunchTokenForm() {
   // Derived Market Cap & Quote Math
   const effectiveSolPrice = Math.max(1, solPriceUsd || 165);
   const effectiveStartQuote = useMemo(() => {
-    if (devnetFastTest && quoteAsset === 'SOL') {
+    if (isDevnetFastTest && quoteAsset === 'SOL') {
       return Math.max(0.1, devnetStartingMcSol);
     }
     return quoteAsset === 'SOL' ? startingMcUsd / effectiveSolPrice : startingMcUsd;
-  }, [devnetFastTest, quoteAsset, devnetStartingMcSol, startingMcUsd, effectiveSolPrice]);
+  }, [isDevnetFastTest, quoteAsset, devnetStartingMcSol, startingMcUsd, effectiveSolPrice]);
 
   const effectiveGradQuote = useMemo(() => {
-    if (devnetFastTest && quoteAsset === 'SOL') {
+    if (isDevnetFastTest && quoteAsset === 'SOL') {
       return Math.max(effectiveStartQuote * 1.5, devnetGraduationMcSol);
     }
     return quoteAsset === 'SOL' ? graduationMcUsd / effectiveSolPrice : graduationMcUsd;
   }, [
-    devnetFastTest,
+    isDevnetFastTest,
     quoteAsset,
     devnetGraduationMcSol,
     effectiveStartQuote,
@@ -508,7 +511,7 @@ export function LaunchTokenForm() {
       customPostGradFeeBps: activeCustomPostGradBps,
       firstBuySol: quoteAsset === 'SOL' ? devBuySummary.quoteSpend : 0,
       devBuySupplyPct: devBuySummary.supplyPct,
-      devnetFastTest: devnetFastTest && quoteAsset === 'SOL',
+      devnetFastTest: isDevnetFastTest && quoteAsset === 'SOL',
       devnetStartingMcSol,
       devnetGraduationMcSol,
     });
@@ -525,7 +528,7 @@ export function LaunchTokenForm() {
     quoteAsset,
     devBuySummary.quoteSpend,
     devBuySummary.supplyPct,
-    devnetFastTest,
+    isDevnetFastTest,
     devnetStartingMcSol,
     devnetGraduationMcSol,
   ]);
@@ -629,7 +632,7 @@ export function LaunchTokenForm() {
           supplyOnCurvePct,
           startingMcUsd: effectiveStartUsd,
           graduationMcUsd: effectiveGradUsd,
-          devnetFastTest: devnetFastTest && quoteAsset === 'SOL',
+          devnetFastTest: isDevnetFastTest && quoteAsset === 'SOL',
           devnetStartingMcSol,
           devnetGraduationMcSol,
           customCurveFeeBps: activeCustomCurveBps,
@@ -1054,33 +1057,40 @@ export function LaunchTokenForm() {
                 </h2>
               </div>
 
-              {/* Prominent Devnet Fast-Test Mode Switch */}
-              <button
-                type="button"
-                onClick={() => setDevnetFastTest((v) => !v)}
-                className={`flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold uppercase transition ${
-                  devnetFastTest
-                    ? 'border-[#00ff94]/60 bg-[#00ff94]/15 text-[#00ff94] shadow-[0_0_16px_-4px_rgba(0,255,148,0.45)]'
-                    : 'border-[#333333] bg-[#191919] text-[#a6a6a6] hover:border-[#555555]'
-                }`}
-              >
-                <Zap className="h-3.5 w-3.5" />
-                <span>Devnet Fast-Test (1→5 SOL)</span>
-                <span
-                  className={`inline-block h-3.5 w-6 rounded-full p-0.5 transition ${
-                    devnetFastTest ? 'bg-[#00ff94]' : 'bg-[#333333]'
+              {/* Devnet Fast-Test Mode Switch (ONLY shown on Solana Devnet) */}
+              {network === 'devnet' ? (
+                <button
+                  type="button"
+                  onClick={() => setDevnetFastTest((v) => !v)}
+                  className={`flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold uppercase transition cursor-pointer ${
+                    isDevnetFastTest
+                      ? 'border-[#00ff94]/60 bg-[#00ff94]/15 text-[#00ff94] shadow-[0_0_16px_-4px_rgba(0,255,148,0.45)]'
+                      : 'border-[#333333] bg-[#191919] text-[#a6a6a6] hover:border-[#555555]'
                   }`}
                 >
+                  <Zap className="h-3.5 w-3.5" />
+                  <span>Devnet Fast-Test (1→5 SOL)</span>
                   <span
-                    className={`block h-2.5 w-2.5 rounded-full bg-[#0a0a0a] transition-transform ${
-                      devnetFastTest ? 'translate-x-2.5' : 'translate-x-0'
+                    className={`inline-block h-3.5 w-6 rounded-full p-0.5 transition ${
+                      isDevnetFastTest ? 'bg-[#00ff94]' : 'bg-[#333333]'
                     }`}
-                  />
+                  >
+                    <span
+                      className={`block h-2.5 w-2.5 rounded-full bg-[#0a0a0a] transition-transform ${
+                        isDevnetFastTest ? 'translate-x-2.5' : 'translate-x-0'
+                      }`}
+                    />
+                  </span>
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#04aef0]/40 bg-[#04aef0]/10 px-3 py-1 font-mono text-[10px] font-semibold uppercase text-[#04aef0]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#04aef0]" />
+                  MAINNET · LIVE USD/SOL CURVES
                 </span>
-              </button>
+              )}
             </div>
 
-            {network === 'devnet' && devnetFastTest && (
+            {isDevnetFastTest && (
               <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-[#00ff94]/30 bg-[#00ff94]/8 px-3.5 py-2.5 font-mono text-[11px] text-[#bebebe]">
                 <span>
                   <strong className="text-[#00ff94]">DEVNET FAST-TEST ACTIVE:</strong> Scales
@@ -1098,7 +1108,7 @@ export function LaunchTokenForm() {
               {LAUNCH_PROFILE_LIST.map((preset) => {
                 const selected = profileId === preset.id;
                 const mcLabel =
-                  devnetFastTest && quoteAsset === 'SOL'
+                  isDevnetFastTest && quoteAsset === 'SOL'
                     ? preset.id === 'custom'
                       ? 'Custom SOL'
                       : `${preset.devnetStartingMcSol} → ${preset.devnetGraduationMcSol} SOL`
@@ -1149,12 +1159,12 @@ export function LaunchTokenForm() {
                     Custom Meteora DBC Curve Parameters
                   </span>
                   <span className="text-[#757575]">
-                    {devnetFastTest && quoteAsset === 'SOL' ? 'SOL UNITS (DEVNET)' : 'USD TARGETS'}
+                    {isDevnetFastTest && quoteAsset === 'SOL' ? 'SOL UNITS (DEVNET)' : 'USD TARGETS'}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {devnetFastTest && quoteAsset === 'SOL' ? (
+                  {isDevnetFastTest && quoteAsset === 'SOL' ? (
                     <>
                       <div>
                         <div className="mb-1 flex justify-between font-mono text-[11px]">
@@ -1308,7 +1318,7 @@ export function LaunchTokenForm() {
               devBuyPct={devBuySummary.supplyPct}
               antiSniperEnabled={antiSniperEnabled}
               baseFeeBps={baseOnChainCurveFeeBps}
-              devnetFastTest={devnetFastTest && quoteAsset === 'SOL'}
+              devnetFastTest={isDevnetFastTest && quoteAsset === 'SOL'}
             />
           </section>
 

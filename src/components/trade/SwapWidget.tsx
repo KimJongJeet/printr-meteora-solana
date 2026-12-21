@@ -1,10 +1,9 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import React, { useEffect, useState } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
-import { LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js';
 import {
   AlertCircle,
   ArrowDownUp,
@@ -12,8 +11,8 @@ import {
   ExternalLink,
   Info,
   Loader2,
+  Rocket,
   SlidersHorizontal,
-  Sparkles,
 } from 'lucide-react';
 import type { PrintrTokenRecord, TokenTradeRecord } from '@/types/printr';
 import { usePrintrNetwork } from '@/components/providers/SolanaProvider';
@@ -36,7 +35,6 @@ interface SwapWidgetProps {
 const BUY_PRESETS = [0.1, 0.5, 1, 5];
 const SELL_PCT_PRESETS = [25, 50, 75, 100];
 const SLIPPAGE_OPTIONS = [50, 100, 300, 500]; // bps: 0.5%, 1%, 3%, 5%
-const DEMO_TRADER_ADDR = 'DemoTrader111111111111111111111111111111111';
 
 function formatTokenAmt(val: number): string {
   if (!Number.isFinite(val) || val <= 0) return '0';
@@ -58,7 +56,7 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
   const [showSlippage, setShowSlippage] = useState<boolean>(false);
 
   const [solBalance, setSolBalance] = useState<number | null>(null);
-  const [demoTokenHolding, setDemoTokenHolding] = useState<number>(2_500_000);
+  const [tokenBalance, setTokenBalance] = useState<number | null>(null);
 
   const [onChainQuote, setOnChainQuote] = useState<DbcSwapQuoteSummary | null>(
     null
@@ -71,7 +69,6 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
     type: 'ok' | 'err';
     message: string;
     signature?: string;
-    isRealTx?: boolean;
   } | null>(null);
 
   const quoteDecimals = getQuoteDecimals(token.quoteAsset);
@@ -79,13 +76,15 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
   const quotePriceUsd = token.quoteAsset === 'USDC' ? 1 : solPriceUsd;
   const feeModelMeta = FEE_MODEL_INFO[token.feeSink] ?? FEE_MODEL_INFO.dev;
 
-  // Fetch SOL balance when wallet connected
+  // Fetch live SOL & SPL token balances when wallet is connected
   useEffect(() => {
     let active = true;
     if (!publicKey) {
       setSolBalance(null);
+      setTokenBalance(null);
       return;
     }
+
     connection
       .getBalance(publicKey)
       .then((lamports) => {
@@ -94,10 +93,33 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
       .catch(() => {
         if (active) setSolBalance(null);
       });
+
+    try {
+      const mintPk = new PublicKey(token.mint);
+      connection
+        .getParsedTokenAccountsByOwner(publicKey, { mint: mintPk })
+        .then((res) => {
+          if (!active) return;
+          const total = res.value.reduce((acc, item) => {
+            const parsed = item.account.data.parsed as {
+              info?: { tokenAmount?: { uiAmount?: number | null } };
+            };
+            const uiAmt = parsed?.info?.tokenAmount?.uiAmount ?? 0;
+            return acc + (Number.isFinite(uiAmt) ? uiAmt : 0);
+          }, 0);
+          setTokenBalance(total);
+        })
+        .catch(() => {
+          if (active) setTokenBalance(null);
+        });
+    } catch {
+      if (active) setTokenBalance(null);
+    }
+
     return () => {
       active = false;
     };
-  }, [connection, publicKey, txResult]);
+  }, [connection, publicKey, token.mint, txResult]);
 
   const parsedInput = Math.max(0, Number(amountStr) || 0);
 
@@ -112,13 +134,13 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
     ? token.fees.customPostGradBps
     : token.fees.customCurveBps;
   const totalFeeBps = platformFeeBps + dynamicFeeBps + customFeeBps;
-  const totalFeeRatio = totalFeeBps / 10_000;
 
-  // Live On-Chain Quoting for Real DBC Pools
+  // Live On-Chain Meteora DBC Quoting (pre-graduation only)
   useEffect(() => {
-    if (!token.isOnChain || parsedInput <= 0) {
+    if (token.isMigrated || parsedInput <= 0) {
       setOnChainQuote(null);
       setQuoteError(null);
+      setQuoting(false);
       return;
     }
 
@@ -158,7 +180,7 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
       window.clearTimeout(timer);
     };
   }, [
-    token.isOnChain,
+    token.isMigrated,
     token.poolAddress,
     parsedInput,
     side,
@@ -167,169 +189,149 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
     connection,
   ]);
 
-  // Simulated curve quote fallback (for Demo pools or while waiting)
-  const simQuote = useMemo(() => {
-    const unitPriceQuote = Math.max(
-      token.priceQuote || token.priceUsd / Math.max(quotePriceUsd, 1),
-      1e-10
+  // Post-Graduation: Meteora DAMM v2 & Jupiter External Swap Panel
+  if (token.isMigrated) {
+    const jupiterUrl = `https://jup.ag/swap/SOL-${token.mint}`;
+    const meteoraDammUrl = `https://app.meteora.ag/dammv2/${token.dammV2PoolAddress ?? ''}`;
+
+    return (
+      <div className="border border-[#00ff94]/40 rounded-lg bg-[#101010] overflow-hidden flex flex-col">
+        <div className="px-4 py-3 bg-[#00ff94]/10 border-b border-[#00ff94]/30 flex items-center justify-between gap-2 font-mono">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#00ff94] uppercase">
+            <Rocket className="w-4 h-4 shrink-0" />
+            <span>GRADUATED TO METEORA DAMM V2</span>
+          </div>
+          <span className="px-2 py-0.5 rounded bg-[#00ff94]/15 border border-[#00ff94]/40 text-[10px] font-bold text-[#00ff94]">
+            LP LOCKED
+          </span>
+        </div>
+
+        <div className="p-4 flex flex-col gap-4 font-mono">
+          <p className="text-xs text-[#bebebe] leading-relaxed">
+            <strong className="text-[#f0f0f0]">${token.symbol}</strong> completed its Meteora
+            Dynamic Bonding Curve and migrated liquidity permanently to{' '}
+            <span className="text-[#00ff94] font-semibold">Meteora DAMM v2</span>. Bonding curve
+            swaps are closed — trade live DEX liquidity below.
+          </p>
+
+          <div className="rounded-lg border border-[#2b2b2b] bg-[#151515] p-3 text-[11px] flex flex-col gap-1.5">
+            <div className="flex justify-between text-[#757575]">
+              <span>Post-Grad Total Fee</span>
+              <span className="text-[#f0f0f0] font-semibold">
+                {(totalFeeBps / 100).toFixed(2)}%
+              </span>
+            </div>
+            <div className="flex justify-between text-[#757575]">
+              <span>Custom Fee Routing</span>
+              <span style={{ color: feeModelMeta.accentHex }} className="font-semibold">
+                {feeModelMeta.shortName} ({(customFeeBps / 100).toFixed(2)}%)
+              </span>
+            </div>
+            {token.dammV2PoolAddress && (
+              <div className="flex justify-between text-[#757575] pt-1 border-t border-[#242424]">
+                <span>DAMM v2 Pool</span>
+                <span className="text-[#00ff94] font-semibold">
+                  {token.dammV2PoolAddress.slice(0, 6)}...{token.dammV2PoolAddress.slice(-4)}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <a
+              href={jupiterUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="shimmer-conic-button rounded-lg w-full text-center"
+            >
+              <span className="shimmer-conic-button-inner px-4 py-3 font-mono text-xs font-bold uppercase text-white inline-flex items-center justify-center gap-2">
+                <span>TRADE ON JUPITER</span>
+                <ExternalLink className="w-3.5 h-3.5 text-[#00ff94]" />
+              </span>
+            </a>
+
+            <a
+              href={meteoraDammUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="w-full py-3 px-4 rounded-lg border border-[#04aef0]/50 bg-[#04aef0]/12 hover:bg-[#04aef0]/20 text-[#04aef0] font-mono text-xs font-bold uppercase transition-colors inline-flex items-center justify-center gap-2"
+            >
+              <span>VIEW DAMM V2 POOL ON METEORA</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        </div>
+      </div>
     );
-    const reserveQuote = Math.max(token.quoteReserve, 4);
+  }
 
-    if (parsedInput <= 0) {
-      return {
-        amountOut: 0,
-        minReceived: 0,
-        priceImpactPct: 0,
-        feeQuote: 0,
-      };
-    }
-
-    if (side === 'buy') {
-      const feeQuote = parsedInput * totalFeeRatio;
-      const netQuote = Math.max(0, parsedInput - feeQuote);
-      const impact = Math.min(28, (netQuote / (reserveQuote + netQuote)) * 100);
-      const effectivePrice = unitPriceQuote * (1 + impact / 200);
-      const amountOut = netQuote / effectivePrice;
-      const minReceived = amountOut * (1 - slippageBps / 10_000);
-      return { amountOut, minReceived, priceImpactPct: impact, feeQuote };
-    } else {
-      const grossQuote = parsedInput * unitPriceQuote;
-      const impact = Math.min(28, (grossQuote / (reserveQuote + grossQuote)) * 100);
-      const effectiveQuote = grossQuote * (1 - impact / 200);
-      const feeQuote = effectiveQuote * totalFeeRatio;
-      const amountOut = Math.max(0, effectiveQuote - feeQuote);
-      const minReceived = amountOut * (1 - slippageBps / 10_000);
-      return { amountOut, minReceived, priceImpactPct: impact, feeQuote };
-    }
-  }, [
-    parsedInput,
-    side,
-    token.priceQuote,
-    token.priceUsd,
-    token.quoteReserve,
-    quotePriceUsd,
-    totalFeeRatio,
-    slippageBps,
-  ]);
-
-  const activeAmountOut =
-    token.isOnChain && onChainQuote ? onChainQuote.amountOutUi : simQuote.amountOut;
-  const activeMinReceived =
-    token.isOnChain && onChainQuote
-      ? onChainQuote.minimumAmountOutUi
-      : simQuote.minReceived;
-  const activePriceImpact =
-    token.isOnChain && onChainQuote
-      ? onChainQuote.priceImpactPct
-      : simQuote.priceImpactPct;
+  const activeAmountOut = onChainQuote ? onChainQuote.amountOutUi : 0;
+  const activeMinReceived = onChainQuote ? onChainQuote.minimumAmountOutUi : 0;
+  const activePriceImpact = onChainQuote ? onChainQuote.priceImpactPct : 0;
 
   const handleSwitchSide = (next: 'buy' | 'sell') => {
     setSide(next);
     setTxResult(null);
     setQuoteError(null);
+    setOnChainQuote(null);
     if (next === 'buy') {
       setAmountStr('0.5');
+    } else if (tokenBalance && tokenBalance > 0) {
+      setAmountStr(String(Number((tokenBalance * 0.25).toFixed(4))));
     } else {
-      setAmountStr(String(Math.round(demoTokenHolding * 0.25)));
+      setAmountStr('');
     }
   };
 
   const handleExecuteSwap = async () => {
     setTxResult(null);
+
+    if (!connected || !publicKey) {
+      setVisible(true);
+      return;
+    }
+
     if (parsedInput <= 0) {
       setTxResult({ type: 'err', message: 'Enter an amount greater than 0.' });
       return;
     }
 
-    // Real On-Chain Meteora DBC Execution
-    if (token.isOnChain) {
-      if (!connected || !publicKey) {
-        setVisible(true);
-        return;
-      }
-
-      setExecuting(true);
-      try {
-        // Refresh live quote right before building tx
-        const freshQuote = await quoteDbcSwap({
-          connection,
-          poolAddress: token.poolAddress,
-          amountIn: parsedInput,
-          swapBaseForQuote: side === 'sell',
-          slippageBps,
-          quoteDecimals,
-          baseDecimals: 6,
-        });
-
-        const tx = await buildDbcSwapTx({
-          connection,
-          poolAddress: token.poolAddress,
-          owner: publicKey,
-          amountIn: freshQuote.amountInRaw,
-          minimumAmountOut: freshQuote.minimumAmountOutRaw,
-          swapBaseForQuote: side === 'sell',
-        });
-
-        const signature = await sendTransaction(tx, connection);
-        const latest = await connection.getLatestBlockhash('confirmed');
-        await connection.confirmTransaction(
-          { signature, ...latest },
-          'confirmed'
-        );
-
-        const amountQuote =
-          side === 'buy' ? freshQuote.amountInUi : freshQuote.amountOutUi;
-        const amountToken =
-          side === 'buy' ? freshQuote.amountOutUi : freshQuote.amountInUi;
-
-        // Record verified trade to Printr pool registry & $PRINT points engine
-        const recRes = await fetch(`/api/pools/${token.mint}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'trade',
-            side,
-            amountQuote,
-            amountToken,
-            trader: publicKey.toBase58(),
-            signature,
-            solPriceUsd,
-          }),
-        });
-        const recData = await recRes.json().catch(() => ({}));
-
-        setTxResult({
-          type: 'ok',
-          message:
-            side === 'buy'
-              ? `Bought ${formatTokenAmt(amountToken)} $${token.symbol} on-chain!`
-              : `Sold ${formatTokenAmt(amountToken)} $${token.symbol} for ${amountQuote.toFixed(4)} ${quoteSymbol}!`,
-          signature,
-          isRealTx: true,
-        });
-        onTradeComplete(recData.trade);
-      } catch (err) {
-        setTxResult({
-          type: 'err',
-          message:
-            err instanceof Error
-              ? err.message
-              : 'On-chain Meteora DBC swap failed.',
-        });
-      } finally {
-        setExecuting(false);
-      }
-      return;
-    }
-
-    // Demo Showcase Curve Execution
     setExecuting(true);
     try {
-      const amountQuote = side === 'buy' ? parsedInput : activeAmountOut;
-      const amountToken = side === 'buy' ? activeAmountOut : parsedInput;
-      const trader = publicKey?.toBase58() ?? DEMO_TRADER_ADDR;
+      // Refresh live on-chain quote right before building transaction
+      const freshQuote = await quoteDbcSwap({
+        connection,
+        poolAddress: token.poolAddress,
+        amountIn: parsedInput,
+        swapBaseForQuote: side === 'sell',
+        slippageBps,
+        quoteDecimals,
+        baseDecimals: 6,
+      });
 
-      const res = await fetch(`/api/pools/${token.mint}`, {
+      const tx = await buildDbcSwapTx({
+        connection,
+        poolAddress: token.poolAddress,
+        owner: publicKey,
+        amountIn: freshQuote.amountInRaw,
+        minimumAmountOut: freshQuote.minimumAmountOutRaw,
+        swapBaseForQuote: side === 'sell',
+      });
+
+      const signature = await sendTransaction(tx, connection);
+      const latest = await connection.getLatestBlockhash('confirmed');
+      await connection.confirmTransaction(
+        { signature, ...latest },
+        'confirmed'
+      );
+
+      const amountQuote =
+        side === 'buy' ? freshQuote.amountInUi : freshQuote.amountOutUi;
+      const amountToken =
+        side === 'buy' ? freshQuote.amountOutUi : freshQuote.amountInUi;
+
+      // Record verified on-chain trade to Printr pool registry & $PRINT points engine
+      const recRes = await fetch(`/api/pools/${token.mint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -337,36 +339,30 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
           side,
           amountQuote,
           amountToken,
-          trader,
+          trader: publicKey.toBase58(),
+          signature,
           solPriceUsd,
+          network,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Simulated trade failed');
-      }
+      const recData = await recRes.json().catch(() => ({}));
 
-      if (side === 'buy') {
-        setDemoTokenHolding((prev) => prev + amountToken);
-      } else {
-        setDemoTokenHolding((prev) => Math.max(0, prev - amountToken));
-      }
-
-      const earnedPts = Math.max(1, Math.round(amountQuote * quotePriceUsd * 2));
       setTxResult({
         type: 'ok',
         message:
           side === 'buy'
-            ? `Demo Buy filled: +${formatTokenAmt(amountToken)} $${token.symbol} (+${earnedPts} $PRINT pts)`
-            : `Demo Sell filled: +${amountQuote.toFixed(4)} ${quoteSymbol} (+${earnedPts} $PRINT pts)`,
-        signature: data.trade?.signature,
-        isRealTx: false,
+            ? `Bought ${formatTokenAmt(amountToken)} $${token.symbol} on-chain!`
+            : `Sold ${formatTokenAmt(amountToken)} $${token.symbol} for ${amountQuote.toFixed(4)} ${quoteSymbol}!`,
+        signature,
       });
-      onTradeComplete(data.trade);
+      onTradeComplete(recData.trade);
     } catch (err) {
       setTxResult({
         type: 'err',
-        message: err instanceof Error ? err.message : 'Swap failed.',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'On-chain Meteora DBC swap failed.',
       });
     } finally {
       setExecuting(false);
@@ -375,20 +371,6 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
 
   return (
     <div className="border border-[#2b2b2b] rounded-lg bg-[#101010] overflow-hidden flex flex-col">
-      {/* Demo Showcase Banner (for non-on-chain seeded pools) */}
-      {token.isDemo && !token.isOnChain && (
-        <div className="px-3 py-2 bg-[#f8ec1d]/10 border-b border-[#f8ec1d]/30 font-mono text-[10px] leading-relaxed text-[#fcf79c] flex items-start gap-2">
-          <Sparkles className="w-3.5 h-3.5 text-[#f8ec1d] shrink-0 mt-0.5" />
-          <p>
-            SHOWCASE DEMO CURVE —{' '}
-            <Link href="/print" className="underline font-bold hover:text-white">
-              Launch on /print
-            </Link>{' '}
-            for live Solana Devnet swaps.
-          </p>
-        </div>
-      )}
-
       {/* Split BUY / SELL Top Tabs */}
       <div className="grid grid-cols-2 h-12 border-b border-[#2b2b2b] font-mono text-sm font-bold">
         <button
@@ -419,8 +401,9 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
       <div className="p-4 flex flex-col gap-3.5">
         {/* Slippage Header */}
         <div className="flex items-center justify-between font-mono text-[11px]">
-          <span className="text-[#757575]">
-            {token.isOnChain ? 'METEORA DBC LIVE SWAP' : 'INTERACTIVE CURVE SIMULATOR'}
+          <span className="text-[#00ff94] flex items-center gap-1.5 font-semibold">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#00ff94]" />
+            METEORA DBC LIVE SWAP
           </span>
           <button
             type="button"
@@ -461,7 +444,11 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
                 ? solBalance !== null
                   ? `BAL: ${solBalance.toFixed(3)} ${quoteSymbol}`
                   : `≈ $${(parsedInput * quotePriceUsd).toFixed(2)}`
-                : `HOLDING: ${formatTokenAmt(demoTokenHolding)} $${token.symbol}`}
+                : tokenBalance !== null
+                  ? `BAL: ${formatTokenAmt(tokenBalance)} $${token.symbol}`
+                  : connected
+                    ? `BAL: 0 $${token.symbol}`
+                    : 'CONNECT WALLET'}
             </span>
           </div>
 
@@ -515,12 +502,17 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
                   <button
                     key={pct}
                     type="button"
-                    onClick={() =>
+                    disabled={!tokenBalance || tokenBalance <= 0}
+                    onClick={() => {
+                      if (!tokenBalance || tokenBalance <= 0) return;
+                      const amt = (tokenBalance * pct) / 100;
                       setAmountStr(
-                        String(Math.max(1, Math.round((demoTokenHolding * pct) / 100)))
-                      )
-                    }
-                    className="py-1 rounded border border-[#2b2b2b] bg-[#101010] text-[#a6a6a6] hover:text-[#fa7777] hover:border-[#fa7777]/40 transition-colors cursor-pointer"
+                        pct === 100
+                          ? String(tokenBalance)
+                          : String(Number(amt.toFixed(6)))
+                      );
+                    }}
+                    className="py-1 rounded border border-[#2b2b2b] bg-[#101010] text-[#a6a6a6] hover:text-[#fa7777] hover:border-[#fa7777]/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     {pct}%
                   </button>
@@ -543,7 +535,7 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
         {/* YOU RECEIVE Box */}
         <div className="rounded-lg border border-[#2b2b2b] bg-[#151515] p-3">
           <div className="flex items-center justify-between font-mono text-[11px] text-[#757575] mb-1.5">
-            <span>You receive (est.)</span>
+            <span>You receive (on-chain quote)</span>
             {quoting && (
               <span className="flex items-center gap-1 text-[#04aef0]">
                 <Loader2 className="w-3 h-3 animate-spin" />
@@ -553,9 +545,13 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
           </div>
           <div className="flex items-center justify-between gap-2 font-mono">
             <span className="text-xl font-bold text-[#f0f0f0] truncate">
-              {side === 'buy'
-                ? formatTokenAmt(activeAmountOut)
-                : activeAmountOut.toFixed(5)}
+              {onChainQuote
+                ? side === 'buy'
+                  ? formatTokenAmt(activeAmountOut)
+                  : activeAmountOut.toFixed(5)
+                : parsedInput > 0 && quoting
+                  ? '...'
+                  : '0'}
             </span>
             <span className="text-xs font-bold text-[#bebebe] shrink-0">
               {side === 'buy' ? `$${token.symbol}` : quoteSymbol}
@@ -611,15 +607,17 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
                       : 'text-[#bafa77]'
                 }
               >
-                {activePriceImpact.toFixed(2)}%
+                {onChainQuote ? `${activePriceImpact.toFixed(2)}%` : '—'}
               </span>
             </div>
             <div className="flex justify-between text-[#757575]">
               <span>Min Received ({(slippageBps / 100).toFixed(1)}% slip)</span>
               <span className="text-[#bebebe]">
-                {side === 'buy'
-                  ? `${formatTokenAmt(activeMinReceived)} $${token.symbol}`
-                  : `${activeMinReceived.toFixed(5)} ${quoteSymbol}`}
+                {onChainQuote
+                  ? side === 'buy'
+                    ? `${formatTokenAmt(activeMinReceived)} $${token.symbol}`
+                    : `${activeMinReceived.toFixed(5)} ${quoteSymbol}`
+                  : '—'}
               </span>
             </div>
           </div>
@@ -636,7 +634,7 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
         {/* Primary CTA */}
         <button
           type="button"
-          disabled={executing || (token.isOnChain && quoting)}
+          disabled={executing || (connected && quoting)}
           onClick={handleExecuteSwap}
           className={`w-full py-3.5 rounded-lg font-mono text-sm font-bold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 ${
             side === 'buy'
@@ -647,7 +645,7 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
           {executing && <Loader2 className="w-4 h-4 animate-spin" />}
           {executing
             ? 'CONFIRMING SWAP...'
-            : token.isOnChain && !connected
+            : !connected
               ? 'CONNECT WALLET TO TRADE'
               : side === 'buy'
                 ? `BUY $${token.symbol}`
@@ -671,7 +669,7 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
               )}
               <span>{txResult.message}</span>
             </div>
-            {txResult.signature && txResult.isRealTx && (
+            {txResult.signature && (
               <a
                 href={getExplorerUrl('tx', txResult.signature, network)}
                 target="_blank"

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
@@ -37,7 +37,7 @@ import { BondingChart, type OhlcvBar } from '@/components/trade/BondingChart';
 import { SwapWidget } from '@/components/trade/SwapWidget';
 import { PobStakingPanel } from '@/components/trade/PobStakingPanel';
 import { BuybackBurnPanel } from '@/components/trade/BuybackBurnPanel';
-import { HoldersPanel } from '@/components/trade/HoldersPanel';
+import { HoldersPanel, type OnChainHolder } from '@/components/trade/HoldersPanel';
 
 type TerminalTab = 'trades' | 'holders' | 'staking' | 'buyback' | 'comments';
 
@@ -80,7 +80,9 @@ export default function TradeTerminalPage() {
   const { connection } = useConnection();
   const { publicKey, connected, signTransaction } = useWallet();
   const { setVisible } = useWalletModal();
-  const { network } = usePrintrNetwork();
+  const { network, solPriceUsd } = usePrintrNetwork();
+  const solPriceRef = useRef(solPriceUsd);
+  solPriceRef.current = solPriceUsd;
 
   const [token, setToken] = useState<PrintrTokenRecord | null>(null);
   const [trades, setTrades] = useState<TokenTradeRecord[]>([]);
@@ -89,6 +91,7 @@ export default function TradeTerminalPage() {
   const [stakingPositions, setStakingPositions] = useState<
     StakingPositionRecord[]
   >([]);
+  const [holders, setHolders] = useState<OnChainHolder[] | undefined>(undefined);
   const [ohlcv, setOhlcv] = useState<OhlcvBar[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -113,7 +116,10 @@ export default function TradeTerminalPage() {
       if (!silent) setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/api/pools/${mint}`, { cache: 'no-store' });
+        const res = await fetch(
+          `/api/pools/${encodeURIComponent(mint)}?network=${network}&solPriceUsd=${solPriceRef.current}`,
+          { cache: 'no-store' }
+        );
         if (!res.ok) {
           const errBody = await res.json().catch(() => ({}));
           throw new Error(errBody.error || 'Token not found');
@@ -126,6 +132,7 @@ export default function TradeTerminalPage() {
         setStakingPositions(
           Array.isArray(data.stakingPositions) ? data.stakingPositions : []
         );
+        setHolders(Array.isArray(data.holders) ? data.holders : []);
         setOhlcv(Array.isArray(data.ohlcv) ? data.ohlcv : []);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load token');
@@ -133,7 +140,7 @@ export default function TradeTerminalPage() {
         if (!silent) setLoading(false);
       }
     },
-    [mint]
+    [mint, network]
   );
 
   useEffect(() => {
@@ -157,17 +164,20 @@ export default function TradeTerminalPage() {
   const handlePostComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token || !commentText.trim()) return;
+    if (!connected || !publicKey) {
+      setVisible(true);
+      return;
+    }
     setPostingComment(true);
     try {
-      const author =
-        publicKey?.toBase58() ?? 'AnonBeliever111111111111111111111111111';
       const res = await fetch(`/api/pools/${token.mint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'comment',
-          author,
+          author: publicKey.toBase58(),
           text: commentText.trim(),
+          network,
         }),
       });
       if (res.ok) {
@@ -183,88 +193,61 @@ export default function TradeTerminalPage() {
     if (!token) return;
     setGradStatus(null);
 
-    if (token.isOnChain) {
-      if (!connected || !publicKey || !signTransaction) {
-        setVisible(true);
-        return;
-      }
-      setGraduating(true);
-      try {
-        const {
-          transaction,
-          firstPositionNftKeypair,
-          secondPositionNftKeypair,
-          dammV2PoolAddress,
-        } = await buildGraduateToDammV2Tx({
-          connection,
-          poolAddress: token.poolAddress,
-          payer: publicKey,
-        });
-
-        transaction.partialSign(
-          firstPositionNftKeypair,
-          secondPositionNftKeypair
-        );
-        const signed = await signTransaction(transaction);
-        const sig = await connection.sendRawTransaction(signed.serialize());
-        const latest = await connection.getLatestBlockhash('confirmed');
-        await connection.confirmTransaction(
-          { signature: sig, ...latest },
-          'confirmed'
-        );
-
-        await fetch(`/api/pools/${token.mint}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'graduate',
-            signature: sig,
-            dammV2PoolAddress,
-            payer: publicKey.toBase58(),
-          }),
-        });
-
-        setGradStatus({
-          type: 'ok',
-          text: 'Graduated to Meteora DAMM v2! Liquidity is now permanently locked on-chain.',
-          sig,
-        });
-        fetchTokenBundle(true);
-      } catch (err) {
-        setGradStatus({
-          type: 'err',
-          text:
-            err instanceof Error
-              ? err.message
-              : 'DAMM v2 migration failed.',
-        });
-      } finally {
-        setGraduating(false);
-      }
+    if (!connected || !publicKey || !signTransaction) {
+      setVisible(true);
       return;
     }
 
-    // Demo graduation
     setGraduating(true);
     try {
-      const res = await fetch(`/api/pools/${token.mint}`, {
+      const {
+        transaction,
+        firstPositionNftKeypair,
+        secondPositionNftKeypair,
+        dammV2PoolAddress,
+      } = await buildGraduateToDammV2Tx({
+        connection,
+        poolAddress: token.poolAddress,
+        payer: publicKey,
+      });
+
+      transaction.partialSign(
+        firstPositionNftKeypair,
+        secondPositionNftKeypair
+      );
+      const signed = await signTransaction(transaction);
+      const sig = await connection.sendRawTransaction(signed.serialize());
+      const latest = await connection.getLatestBlockhash('confirmed');
+      await connection.confirmTransaction(
+        { signature: sig, ...latest },
+        'confirmed'
+      );
+
+      await fetch(`/api/pools/${token.mint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'graduate',
-          dammV2PoolAddress: `DAMMv2${token.mint.slice(0, 32)}`,
+          signature: sig,
+          dammV2PoolAddress,
+          payer: publicKey.toBase58(),
+          network,
         }),
       });
-      if (!res.ok) throw new Error('Demo graduation failed');
+
       setGradStatus({
         type: 'ok',
-        text: 'Demo pool migrated to Meteora DAMM v2 with permanently locked LP!',
+        text: 'Graduated to Meteora DAMM v2! Liquidity is now permanently locked on-chain.',
+        sig,
       });
       fetchTokenBundle(true);
     } catch (err) {
       setGradStatus({
         type: 'err',
-        text: err instanceof Error ? err.message : 'Graduation failed',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'DAMM v2 migration failed.',
       });
     } finally {
       setGraduating(false);
@@ -597,7 +580,10 @@ export default function TradeTerminalPage() {
                 {(
                   [
                     { id: 'trades', label: `TRADES (${trades.length})` },
-                    { id: 'holders', label: `HOLDERS (${token.holdersCount})` },
+                    {
+                      id: 'holders',
+                      label: `HOLDERS (${holders ? holders.length : token.holdersCount})`,
+                    },
                     {
                       id: 'staking',
                       label: `STAKING (PoB)`,
@@ -705,25 +691,19 @@ export default function TradeTerminalPage() {
                                   {shortAddr(tr.trader)}
                                 </td>
                                 <td className="py-2.5 px-2 text-right">
-                                  {token.isOnChain ? (
-                                    <a
-                                      href={getExplorerUrl(
-                                        'tx',
-                                        tr.signature,
-                                        token.network
-                                      )}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="inline-flex items-center gap-1 text-[#04aef0] hover:underline"
-                                    >
-                                      {shortAddr(tr.signature)}
-                                      <ExternalLink className="w-3 h-3" />
-                                    </a>
-                                  ) : (
-                                    <span className="text-[#525252]">
-                                      {shortAddr(tr.signature)}
-                                    </span>
-                                  )}
+                                  <a
+                                    href={getExplorerUrl(
+                                      'tx',
+                                      tr.signature,
+                                      token.network
+                                    )}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 text-[#04aef0] hover:underline"
+                                  >
+                                    {shortAddr(tr.signature)}
+                                    <ExternalLink className="w-3 h-3" />
+                                  </a>
                                 </td>
                               </tr>
                             );
@@ -738,8 +718,9 @@ export default function TradeTerminalPage() {
                 {activeTab === 'holders' && (
                   <HoldersPanel
                     token={token}
-                    trades={trades}
-                    stakingPositions={stakingPositions}
+                    holders={holders}
+                    network={network}
+                    loading={loading}
                   />
                 )}
 

@@ -8,7 +8,9 @@ import {
   CheckCircle2,
   ExternalLink,
   Flame,
+  Info,
   Loader2,
+  Wallet,
   Zap,
 } from 'lucide-react';
 import type { BuybackBurnRecord, PrintrTokenRecord } from '@/types/printr';
@@ -49,7 +51,6 @@ export function BuybackBurnPanel({
     type: 'ok' | 'err';
     text: string;
     sig?: string;
-    isReal?: boolean;
   } | null>(null);
 
   const totalQuoteBoughtBack = useMemo(
@@ -72,109 +73,80 @@ export function BuybackBurnPanel({
     token.totalSupply > 0 ? (totalBurnedTokens / token.totalSupply) * 100 : 0;
 
   const isCreator =
-    connected && publicKey?.toBase58() === token.creator;
+    connected && Boolean(publicKey) && publicKey?.toBase58() === token.creator;
+  const hasUnclaimedFees = token.unclaimedCreatorFeeQuote > 0;
 
   const handleAtomicBuybackBurn = async () => {
     setStatus(null);
 
-    if (token.isOnChain) {
-      if (!connected || !publicKey) {
-        setVisible(true);
-        return;
-      }
-
-      setBurning(true);
-      try {
-        const quoteDecimals = getQuoteDecimals(token.quoteAsset);
-        const res = await buildBuybackAndBurnTx({
-          connection,
-          poolAddress: token.poolAddress,
-          creator: publicKey,
-          baseMint: token.mint,
-          slippageBps: 250,
-          quoteDecimals,
-          baseDecimals: 6,
-        });
-
-        const sig = await sendTransaction(res.transaction, connection);
-        const latest = await connection.getLatestBlockhash('confirmed');
-        await connection.confirmTransaction(
-          { signature: sig, ...latest },
-          'confirmed'
-        );
-
-        await fetch(`/api/pools/${token.mint}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'burn',
-            quoteSpent: res.quoteSpentUi,
-            tokensBurned: res.estimatedTokensBurnedUi,
-            signature: sig,
-            executor: publicKey.toBase58(),
-          }),
-        });
-
-        setStatus({
-          type: 'ok',
-          text: `Atomic Buyback & Burn confirmed! Spent ${res.quoteSpentUi.toFixed(4)} ${token.quoteAsset} and burned ~${formatTokens(res.estimatedTokensBurnedUi)} $${token.symbol}.`,
-          sig,
-          isReal: true,
-        });
-        onRefresh();
-      } catch (err) {
-        setStatus({
-          type: 'err',
-          text:
-            err instanceof Error
-              ? err.message
-              : 'Atomic Buyback & Burn failed.',
-        });
-      } finally {
-        setBurning(false);
-      }
+    if (!connected || !publicKey) {
+      setVisible(true);
       return;
     }
 
-    // Demo Showcase Simulation
+    if (!isCreator) {
+      setStatus({
+        type: 'err',
+        text: `Only the pool creator wallet (${shortStr(token.creator)}) can claim Meteora DBC creator fees and execute atomic Buyback & Burn.`,
+      });
+      return;
+    }
+
+    if (token.isMigrated) {
+      setStatus({
+        type: 'err',
+        text: 'This token has graduated to Meteora DAMM v2. Bonding curve buyback swaps are closed post-graduation.',
+      });
+      return;
+    }
+
     setBurning(true);
     try {
-      const simQuoteSpent = Math.max(
-        0.15,
-        Math.min(1.5, token.unclaimedCreatorFeeQuote || 0.35)
-      );
-      const unitPriceQuote = Math.max(
-        token.priceQuote || token.priceUsd / Math.max(solPriceUsd, 1),
-        1e-9
-      );
-      const simTokensBurned = Math.round(simQuoteSpent / unitPriceQuote);
-      const executor =
-        publicKey?.toBase58() ?? token.creator ?? 'DemoCreatorBurner1111111111';
+      const quoteDecimals = getQuoteDecimals(token.quoteAsset);
+      const res = await buildBuybackAndBurnTx({
+        connection,
+        poolAddress: token.poolAddress,
+        creator: publicKey,
+        baseMint: token.mint,
+        slippageBps: 250,
+        quoteDecimals,
+        baseDecimals: 6,
+      });
 
-      const res = await fetch(`/api/pools/${token.mint}`, {
+      const sig = await sendTransaction(res.transaction, connection);
+      const latest = await connection.getLatestBlockhash('confirmed');
+      await connection.confirmTransaction(
+        { signature: sig, ...latest },
+        'confirmed'
+      );
+
+      await fetch(`/api/pools/${token.mint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'burn',
-          quoteSpent: simQuoteSpent,
-          tokensBurned: simTokensBurned,
-          executor,
+          quoteSpent: res.quoteSpentUi,
+          tokensBurned: res.estimatedTokensBurnedUi,
+          signature: sig,
+          executor: publicKey.toBase58(),
+          solPriceUsd,
+          network,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Simulated burn failed');
 
       setStatus({
         type: 'ok',
-        text: `Demo Buyback & Burn executed: ${simQuoteSpent.toFixed(3)} ${token.quoteAsset} → burned ${formatTokens(simTokensBurned)} $${token.symbol}!`,
-        sig: data.burn?.signature,
-        isReal: false,
+        text: `Atomic Buyback & Burn confirmed! Spent ${res.quoteSpentUi.toFixed(4)} ${token.quoteAsset} and burned ~${formatTokens(res.estimatedTokensBurnedUi)} $${token.symbol}.`,
+        sig,
       });
       onRefresh();
     } catch (err) {
       setStatus({
         type: 'err',
-        text: err instanceof Error ? err.message : 'Burn execution failed',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Atomic Buyback & Burn failed on-chain.',
       });
     } finally {
       setBurning(false);
@@ -192,33 +164,80 @@ export function BuybackBurnPanel({
               SOLANA ATOMIC BUYBACK &amp; BURN FLYWHEEL
             </div>
             <p className="text-[11px] text-[#bebebe] mt-0.5">
-              1-click Solana transaction chains <span className="text-[#04aef0]">claimCreatorTradingFee</span> → <span className="text-[#bafa77]">Meteora DBC swap2</span> → <span className="text-[#fa7777]">SPL Token createBurnInstruction</span> to permanently shrink supply.
+              1-click Solana transaction chains{' '}
+              <span className="text-[#04aef0]">claimCreatorTradingFee</span> →{' '}
+              <span className="text-[#bafa77]">Meteora DBC swap2</span> →{' '}
+              <span className="text-[#fa7777]">SPL Token createBurnInstruction</span> to
+              permanently shrink supply.
             </p>
           </div>
         </div>
 
         <button
           type="button"
-          disabled={burning}
+          disabled={burning || (connected && (!isCreator || token.isMigrated))}
           onClick={handleAtomicBuybackBurn}
-          className="shimmer-conic-button rounded-md cursor-pointer disabled:opacity-50 shrink-0"
+          className="shimmer-conic-button rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
         >
           <span className="shimmer-conic-button-inner px-4 py-2.5 font-mono text-xs font-bold uppercase text-white inline-flex items-center gap-1.5">
             {burning ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : !connected ? (
+              <Wallet className="w-3.5 h-3.5 text-[#04aef0]" />
             ) : (
               <Zap className="w-3.5 h-3.5 text-[#f8ec1d]" />
             )}
             {burning
               ? 'EXECUTING BURN...'
-              : token.isOnChain
-                ? isCreator
-                  ? '1-CLICK ATOMIC BUYBACK & BURN'
-                  : 'RUN BUYBACK & BURN (CREATOR)'
-                : 'SIMULATE BUYBACK & BURN'}
+              : !connected
+                ? 'CONNECT CREATOR WALLET'
+                : '1-CLICK ATOMIC BUYBACK & BURN'}
           </span>
         </button>
       </div>
+
+      {/* Contextual Wallet / Creator / Zero-Fees Guidance */}
+      {!connected ? (
+        <div className="rounded-md border border-[#04aef0]/35 bg-[#04aef0]/10 px-3.5 py-2.5 font-mono text-[11px] text-[#bebebe] flex items-start gap-2">
+          <Info className="w-4 h-4 text-[#04aef0] shrink-0 mt-0.5" />
+          <span>
+            Connect the pool creator wallet (
+            <span className="text-[#f0f0f0] font-semibold">{shortStr(token.creator)}</span>) to
+            harvest accrued Meteora DBC creator fees and execute an atomic on-chain Buyback &amp;
+            Burn.
+          </span>
+        </div>
+      ) : !isCreator ? (
+        <div className="rounded-md border border-[#f8ec1d]/35 bg-[#f8ec1d]/10 px-3.5 py-2.5 font-mono text-[11px] text-[#fcf79c] flex items-start gap-2">
+          <Info className="w-4 h-4 text-[#f8ec1d] shrink-0 mt-0.5" />
+          <span>
+            Connected wallet ({shortStr(publicKey?.toBase58() ?? '')}) is not the pool creator (
+            <span className="text-white font-semibold">{shortStr(token.creator)}</span>). Only the
+            creator wallet can invoke{' '}
+            <code className="text-[#04aef0]">claimCreatorTradingFee</code>.
+          </span>
+        </div>
+      ) : token.isMigrated ? (
+        <div className="rounded-md border border-[#00ff94]/35 bg-[#00ff94]/10 px-3.5 py-2.5 font-mono text-[11px] text-[#bebebe] flex items-start gap-2">
+          <Info className="w-4 h-4 text-[#00ff94] shrink-0 mt-0.5" />
+          <span>
+            This pool has graduated to Meteora DAMM v2. Bonding curve buyback swaps are closed;
+            claim any remaining DBC creator fees from your Creator Profile.
+          </span>
+        </div>
+      ) : !hasUnclaimedFees ? (
+        <div className="rounded-md border border-[#2b2b2b] bg-[#151515] px-3.5 py-2.5 font-mono text-[11px] text-[#a6a6a6] flex items-start gap-2">
+          <Info className="w-4 h-4 text-[#f8ec1d] shrink-0 mt-0.5" />
+          <span>
+            Unclaimed creator fees currently read{' '}
+            <strong className="text-[#f8ec1d]">
+              0.0000 {token.quoteAsset}
+            </strong>
+            . Creator fees accrue automatically on every bonding curve trade — you can still click
+            above to verify live on-chain fee metrics before signing.
+          </span>
+        </div>
+      ) : null}
 
       {status && (
         <div
@@ -236,7 +255,7 @@ export function BuybackBurnPanel({
             )}
             <span>{status.text}</span>
           </div>
-          {status.sig && status.isReal && (
+          {status.sig && (
             <a
               href={getExplorerUrl('tx', status.sig, network)}
               target="_blank"
@@ -258,7 +277,11 @@ export function BuybackBurnPanel({
             {totalQuoteBoughtBack.toFixed(3)} {token.quoteAsset}
           </div>
           <div className="text-[11px] text-[#a6a6a6] mt-0.5">
-            ≈ ${totalUsdBoughtBack.toLocaleString(undefined, { maximumFractionDigits: 2 })} USD
+            ≈ $
+            {totalUsdBoughtBack.toLocaleString(undefined, {
+              maximumFractionDigits: 2,
+            })}{' '}
+            USD
           </div>
         </div>
 
@@ -278,7 +301,7 @@ export function BuybackBurnPanel({
             {token.unclaimedCreatorFeeQuote.toFixed(4)} {token.quoteAsset}
           </div>
           <div className="text-[11px] text-[#757575] mt-0.5">
-            {burns.length} verified burn executions
+            {burns.length} verified burn execution{burns.length === 1 ? '' : 's'}
           </div>
         </div>
       </div>
@@ -299,11 +322,8 @@ export function BuybackBurnPanel({
           <tbody className="divide-y divide-[#1f1f1f]">
             {burns.length === 0 ? (
               <tr>
-                <td
-                  colSpan={6}
-                  className="py-10 text-center text-[#757575]"
-                >
-                  No buyback &amp; burn transactions recorded yet. Click the button above to trigger one.
+                <td colSpan={6} className="py-10 text-center text-[#757575]">
+                  No on-chain buyback &amp; burn transactions recorded yet.
                 </td>
               </tr>
             ) : (
@@ -325,19 +345,15 @@ export function BuybackBurnPanel({
                     {shortStr(b.executor)}
                   </td>
                   <td className="py-2.5 px-3 text-right">
-                    {token.isOnChain ? (
-                      <a
-                        href={getExplorerUrl('tx', b.signature, network)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[#04aef0] hover:underline"
-                      >
-                        {shortStr(b.signature)}
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    ) : (
-                      <span className="text-[#525252]">{shortStr(b.signature)}</span>
-                    )}
+                    <a
+                      href={getExplorerUrl('tx', b.signature, network)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[#04aef0] hover:underline"
+                    >
+                      {shortStr(b.signature)}
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
                   </td>
                 </tr>
               ))

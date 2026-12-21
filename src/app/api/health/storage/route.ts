@@ -29,6 +29,14 @@ export async function GET() {
     blob: {
       configured: blobConfigured,
     },
+    rpc: {
+      mainnetHeliusConfigured: Boolean(
+        process.env.SOLANA_MAINNET_RPC_URL?.trim()
+      ),
+      devnetHeliusConfigured: Boolean(
+        process.env.SOLANA_DEVNET_RPC_URL?.trim()
+      ),
+    },
     storageMode,
     timestamp: Date.now(),
   });

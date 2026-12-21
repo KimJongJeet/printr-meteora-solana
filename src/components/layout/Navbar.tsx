@@ -35,6 +35,7 @@ const NAV_LINKS = [
 ] as const;
 
 const DBC_PROGRAM_ID = 'dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN';
+const SOLANA_BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 function shortenAddress(address: string): string {
   if (address.length <= 10) return address;
@@ -112,10 +113,13 @@ export function Navbar() {
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = searchValue.trim();
-    if (trimmed) {
-      router.push(`/?q=${encodeURIComponent(trimmed)}`);
-    } else {
+    if (!trimmed) {
       router.push('/');
+    } else if (SOLANA_BASE58_RE.test(trimmed)) {
+      router.push(`/trade/${trimmed}`);
+      setSearchValue('');
+    } else {
+      router.push(`/?q=${encodeURIComponent(trimmed)}`);
     }
     setMobileOpen(false);
   }
@@ -198,9 +202,9 @@ export function Navbar() {
               type="text"
               value={searchValue}
               onChange={(e) => setSearchValue(e.target.value)}
-              placeholder="Search tokens..."
-              aria-label="Search tokens"
-              className="h-10 w-40 xl:w-52 rounded-md border border-[#2b2b2b] bg-[#151515]/80 pl-9 pr-3 text-xs font-mono text-[#f0f0f0] placeholder:text-[#757575] transition-colors focus:border-[#04aef0]/70 focus:bg-[#191919] focus:outline-none"
+              placeholder="Search tokens or paste mint..."
+              aria-label="Search tokens or paste Solana mint address"
+              className="h-10 w-48 xl:w-64 rounded-md border border-[#2b2b2b] bg-[#151515]/80 pl-9 pr-3 text-xs font-mono text-[#f0f0f0] placeholder:text-[#757575] transition-colors focus:border-[#04aef0]/70 focus:bg-[#191919] focus:outline-none"
             />
           </form>
 
@@ -446,7 +450,7 @@ export function Navbar() {
                 type="text"
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
-                placeholder="Search tokens by name, ticker, mint..."
+                placeholder="Search tokens or paste mint..."
                 className="h-11 w-full rounded-md border border-[#2b2b2b] bg-[#151515] pl-10 pr-4 text-sm text-[#f0f0f0] placeholder:text-[#757575] focus:border-[#04aef0] focus:outline-none"
               />
             </form>

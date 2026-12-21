@@ -83,16 +83,26 @@ export function getQuoteDecimals(asset: QuoteAssetSymbol): number {
   return asset === 'USDC' ? 6 : 9;
 }
 
-export function getRpcEndpoint(network: SolanaNetwork): string {
+export function getServerRpcEndpoint(network: SolanaNetwork): string {
   if (network === 'mainnet-beta') {
     return (
-      process.env.NEXT_PUBLIC_SOLANA_MAINNET_RPC ||
+      process.env.SOLANA_MAINNET_RPC_URL?.trim() ||
+      process.env.NEXT_PUBLIC_SOLANA_MAINNET_RPC?.trim() ||
       'https://api.mainnet-beta.solana.com'
     );
   }
   return (
-    process.env.NEXT_PUBLIC_SOLANA_DEVNET_RPC || 'https://api.devnet.solana.com'
+    process.env.SOLANA_DEVNET_RPC_URL?.trim() ||
+    process.env.NEXT_PUBLIC_SOLANA_DEVNET_RPC?.trim() ||
+    'https://api.devnet.solana.com'
   );
+}
+
+export function getRpcEndpoint(network: SolanaNetwork): string {
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return `${window.location.origin}/api/rpc?network=${network}`;
+  }
+  return getServerRpcEndpoint(network);
 }
 
 export function getExplorerUrl(

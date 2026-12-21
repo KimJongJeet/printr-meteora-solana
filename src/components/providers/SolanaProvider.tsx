@@ -31,16 +31,12 @@ export interface PrintrNetworkContextValue {
 const NetworkContext = createContext<PrintrNetworkContextValue | null>(null);
 
 function resolveRpcEndpoint(network: SolanaNetwork): string {
-  if (network === 'mainnet-beta') {
-    return (
-      process.env.NEXT_PUBLIC_SOLANA_MAINNET_RPC ||
-      'https://api.mainnet-beta.solana.com'
-    );
+  if (typeof window !== 'undefined') {
+    return `${window.location.origin}/api/rpc?network=${network}`;
   }
-  return (
-    process.env.NEXT_PUBLIC_SOLANA_DEVNET_RPC ||
-    'https://api.devnet.solana.com'
-  );
+  return network === 'mainnet-beta'
+    ? 'https://api.mainnet-beta.solana.com'
+    : 'https://api.devnet.solana.com';
 }
 
 export function usePrintrNetwork(): PrintrNetworkContextValue {
@@ -52,7 +48,7 @@ export function usePrintrNetwork(): PrintrNetworkContextValue {
 }
 
 export function SolanaProvider({ children }: { children: React.ReactNode }) {
-  const [network, setNetworkState] = useState<SolanaNetwork>('devnet');
+  const [network, setNetworkState] = useState<SolanaNetwork>('mainnet-beta');
   const [solPriceUsd, setSolPriceUsd] = useState<number>(DEFAULT_SOL_PRICE_USD);
   const [solPriceLoaded, setSolPriceLoaded] = useState<boolean>(false);
 

@@ -9,6 +9,10 @@ import {
 import { getQuoteDecimals } from '@/lib/solana/constants';
 import { createRpcConnection } from '@/lib/solana/dbc-client';
 import { fetchPoolLiveState } from '@/lib/solana/fees';
+import {
+  discoverLiveMeteoraPools,
+  fetchOnChainCreatorPools,
+} from '@/lib/solana/live-discovery';
 import { getLiveSolPrice } from '@/lib/solana/sol-price';
 import type {
   FeeSinkModel,
@@ -52,11 +56,74 @@ async function hydrateOnChainToken(
   }
 }
 
+function mergeTokenRecords(
+  printrTokens: PrintrTokenRecord[],
+  liveTokens: PrintrTokenRecord[],
+  creatorTokens: PrintrTokenRecord[]
+): PrintrTokenRecord[] {
+  const byMint = new Map<string, PrintrTokenRecord>();
+
+  // First add Printr-launched tokens from Neon (preserving Printr feeSink, profileId, PoB staking, burns)
+  for (const t of printrTokens) {
+    if (t.isDemo || !t.isOnChain) continue;
+    byMint.set(t.mint, { ...t, isDemo: false, isOnChain: true });
+  }
+
+  // Merge live on-chain discovered pools & creator pools
+  for (const live of [...creatorTokens, ...liveTokens]) {
+    if (live.isDemo) continue;
+    const existing = byMint.get(live.mint);
+    if (existing) {
+      // Refresh live market & curve telemetry while keeping Printr-specific metadata
+      byMint.set(live.mint, {
+        ...existing,
+        image: existing.image || live.image,
+        priceUsd: live.priceUsd > 0 ? live.priceUsd : existing.priceUsd,
+        priceQuote: live.priceQuote > 0 ? live.priceQuote : existing.priceQuote,
+        marketCapUsd:
+          live.marketCapUsd > 0 ? live.marketCapUsd : existing.marketCapUsd,
+        volume24hUsd: Math.max(existing.volume24hUsd, live.volume24hUsd),
+        txns24h: Math.max(existing.txns24h, live.txns24h),
+        change24hPct:
+          live.change24hPct !== 0 ? live.change24hPct : existing.change24hPct,
+        quoteReserve: live.quoteReserve,
+        migrationQuoteThreshold:
+          live.migrationQuoteThreshold > 0
+            ? live.migrationQuoteThreshold
+            : existing.migrationQuoteThreshold,
+        curveProgressPct: live.curveProgressPct,
+        isMigrated: live.isMigrated || existing.isMigrated,
+        dammV2PoolAddress:
+          live.dammV2PoolAddress ?? existing.dammV2PoolAddress,
+        unclaimedCreatorFeeQuote: live.unclaimedCreatorFeeQuote,
+        totalFeesGeneratedQuote: Math.max(
+          existing.totalFeesGeneratedQuote,
+          live.totalFeesGeneratedQuote
+        ),
+        isDemo: false,
+        isOnChain: true,
+      });
+    } else {
+      byMint.set(live.mint, { ...live, isDemo: false, isOnChain: true });
+    }
+  }
+
+  return Array.from(byMint.values());
+}
+
 export async function GET(request: NextRequest) {
-  const db = await getPrintrDbAsync();
   const params = request.nextUrl.searchParams;
 
-  const network = params.get('network') as SolanaNetwork | 'all' | null;
+  const rawNetwork = params.get('network');
+  const networkParam: SolanaNetwork | 'all' =
+    rawNetwork === 'devnet'
+      ? 'devnet'
+      : rawNetwork === 'all'
+        ? 'all'
+        : 'mainnet-beta';
+  const targetNetwork: SolanaNetwork =
+    networkParam === 'devnet' ? 'devnet' : 'mainnet-beta';
+
   const search = (params.get('search') ?? '').trim().toLowerCase();
   const feeSink = params.get('feeSink') as FeeSinkModel | 'all' | null;
   const profile = params.get('profile') as LaunchProfileId | 'all' | null;
@@ -66,14 +133,25 @@ export async function GET(request: NextRequest) {
   const creator = (params.get('creator') ?? '').trim();
   const hydrate = params.get('hydrate') === 'true' || params.get('hydrate') === '1';
   const solPriceParam = Number(params.get('solPriceUsd') ?? '0');
-  const solPriceUsd =
-    Number.isFinite(solPriceParam) && solPriceParam > 1
-      ? solPriceParam
-      : (await getLiveSolPrice()).solPriceUsd;
 
-  // Optionally hydrate real on-chain DBC pools via live Solana RPC
+  const [db, liveSolPrice] = await Promise.all([
+    getPrintrDbAsync(),
+    Number.isFinite(solPriceParam) && solPriceParam > 1
+      ? Promise.resolve({ solPriceUsd: solPriceParam })
+      : getLiveSolPrice(),
+  ]);
+  const solPriceUsd = liveSolPrice.solPriceUsd;
+
+  // Optionally hydrate real Printr-launched on-chain pools in Neon
   if (hydrate) {
-    const onChainPools = db.tokens.filter((t) => t.isOnChain).slice(0, 8);
+    const onChainPools = db.tokens
+      .filter(
+        (t) =>
+          t.isOnChain &&
+          !t.isDemo &&
+          (networkParam === 'all' || t.network === targetNetwork)
+      )
+      .slice(0, 8);
     if (onChainPools.length > 0) {
       const results = await Promise.all(
         onChainPools.map((t) => hydrateOnChainToken(t, solPriceUsd))
@@ -84,20 +162,30 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  let tokens = db.tokens.map((t) => {
-    if (t.isDemo && t.quoteAsset === 'SOL' && solPriceUsd > 1) {
-      return {
-        ...t,
-        priceQuote: Number((t.priceUsd / solPriceUsd).toPrecision(6)),
-      };
-    }
-    return t;
-  });
+  // Discover live on-chain Meteora DBC pools (and creator pools when ?creator= is provided)
+  const [liveDiscovered, creatorDiscovered] = await Promise.all([
+    discoverLiveMeteoraPools(targetNetwork, solPriceUsd, 18).catch(() => []),
+    creator
+      ? fetchOnChainCreatorPools(creator, targetNetwork, solPriceUsd).catch(
+          () => []
+        )
+      : Promise.resolve([]),
+  ]);
 
-  // Network filter: real on-chain pools match their exact network; showcase demo tokens remain visible on both networks
-  if (network && network !== 'all') {
-    tokens = tokens.filter((t) => t.isDemo || t.network === network);
-  }
+  const printrNetworkTokens = db.tokens.filter(
+    (t) =>
+      !t.isDemo &&
+      t.isOnChain &&
+      (networkParam === 'all' || t.network === targetNetwork)
+  );
+
+  const allRealTokens = mergeTokenRecords(
+    printrNetworkTokens,
+    liveDiscovered,
+    creatorDiscovered
+  );
+
+  let tokens = [...allRealTokens];
 
   if (creator) {
     tokens = tokens.filter(
@@ -149,36 +237,30 @@ export async function GET(request: NextRequest) {
         return (a.createdAt - b.createdAt) * dir;
       case 'trending':
       default: {
-        // Real newly-launched tokens + high volume/txns score float up naturally
         const scoreA =
-          a.volume24hUsd * 1.2 +
-          a.txns24h * 80 +
-          a.marketCapUsd * 0.35 +
-          (a.isOnChain ? 50_000 : 0);
+          a.volume24hUsd * 1.2 + a.txns24h * 80 + a.marketCapUsd * 0.35;
         const scoreB =
-          b.volume24hUsd * 1.2 +
-          b.txns24h * 80 +
-          b.marketCapUsd * 0.35 +
-          (b.isOnChain ? 50_000 : 0);
+          b.volume24hUsd * 1.2 + b.txns24h * 80 + b.marketCapUsd * 0.35;
         return (scoreA - scoreB) * dir;
       }
     }
   });
 
   const stats = {
-    totalLaunched: db.tokens.length,
-    onChainLaunched: db.tokens.filter((t) => t.isOnChain).length,
+    totalLaunched: allRealTokens.length,
+    onChainLaunched: allRealTokens.length,
     totalVolume24hUsd: Math.round(
-      db.tokens.reduce((acc, t) => acc + t.volume24hUsd, 0)
+      allRealTokens.reduce((acc, t) => acc + t.volume24hUsd, 0)
     ),
-    graduatedCount: db.tokens.filter((t) => t.isMigrated).length,
-    activeAntiVampCount: db.tokens.filter((t) => t.antiVampActive).length,
+    graduatedCount: allRealTokens.filter((t) => t.isMigrated).length,
+    activeAntiVampCount: allRealTokens.filter((t) => t.antiVampActive).length,
   };
 
   return NextResponse.json({
     tokens,
     total: tokens.length,
     stats,
+    network: targetNetwork,
   });
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
@@ -67,6 +67,8 @@ function ProfileDashboardInner() {
   const { publicKey, connected, sendTransaction } = useWallet();
   const { setVisible } = useWalletModal();
   const { network, solPriceUsd } = usePrintrNetwork();
+  const solPriceRef = useRef(solPriceUsd);
+  solPriceRef.current = solPriceUsd;
 
   const activeAddress = queryAddress || publicKey?.toBase58() || null;
   const isOwnWallet =
@@ -84,7 +86,6 @@ function ProfileDashboardInner() {
   const [positions, setPositions] = useState<StakingPositionRecord[]>([]);
   const [pointsEntry, setPointsEntry] = useState<LeaderboardEntry | null>(null);
   const [loading, setLoading] = useState(true);
-  const [showDemoTokens, setShowDemoTokens] = useState(false);
 
   const [claimingMint, setClaimingMint] = useState<string | null>(null);
   const [busyPosId, setBusyPosId] = useState<string | null>(null);
@@ -109,14 +110,23 @@ function ProfileDashboardInner() {
   }, [connection, publicKey, isOwnWallet]);
 
   const loadDashboardData = useCallback(async () => {
+    if (!activeAddress) {
+      setAllTokens([]);
+      setPositions([]);
+      setPointsEntry(null);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
       const [poolsRes, stakingRes, lbRes] = await Promise.all([
-        fetch(`/api/pools?network=${network}`, { cache: 'no-store' }),
         fetch(
-          activeAddress
-            ? `/api/staking?owner=${encodeURIComponent(activeAddress)}`
-            : '/api/staking',
+          `/api/pools?network=${network}&creator=${encodeURIComponent(activeAddress)}&solPriceUsd=${solPriceRef.current}`,
+          { cache: 'no-store' }
+        ),
+        fetch(
+          `/api/staking?owner=${encodeURIComponent(activeAddress)}`,
           { cache: 'no-store' }
         ),
         fetch('/api/leaderboard', { cache: 'no-store' }),
@@ -130,7 +140,7 @@ function ProfileDashboardInner() {
         const sd = await stakingRes.json();
         setPositions(Array.isArray(sd.positions) ? sd.positions : []);
       }
-      if (lbRes.ok && activeAddress) {
+      if (lbRes.ok) {
         const ld = await lbRes.json();
         const found = (ld.pointsLeaderboard ?? []).find(
           (e: LeaderboardEntry) => e.address === activeAddress
@@ -153,13 +163,9 @@ function ProfileDashboardInner() {
   }, [loadDashboardData]);
 
   const createdTokens = useMemo(() => {
-    if (!activeAddress) return showDemoTokens ? allTokens.slice(0, 4) : [];
-    const mine = allTokens.filter((t) => t.creator === activeAddress);
-    if (mine.length === 0 && showDemoTokens) {
-      return allTokens.slice(0, 4);
-    }
-    return mine;
-  }, [allTokens, activeAddress, showDemoTokens]);
+    if (!activeAddress) return [];
+    return allTokens.filter((t) => t.creator === activeAddress);
+  }, [allTokens, activeAddress]);
 
   const openPositions = useMemo(
     () => positions.filter((p) => !p.closed),
@@ -222,55 +228,51 @@ function ProfileDashboardInner() {
   const handleClaimCreatorFees = async (token: PrintrTokenRecord) => {
     setActionBanner(null);
 
-    if (token.isOnChain) {
-      if (!connected || !publicKey) {
-        setVisible(true);
-        return;
-      }
-      setClaimingMint(token.mint);
-      try {
-        const tx = await buildClaimCreatorFeeTx({
-          connection,
-          poolAddress: token.poolAddress,
-          creator: publicKey,
-          receiver: publicKey,
-        });
-        const sig = await sendTransaction(tx, connection);
-        const latest = await connection.getLatestBlockhash('confirmed');
-        await connection.confirmTransaction(
-          { signature: sig, ...latest },
-          'confirmed'
-        );
-        setActionBanner({
-          type: 'ok',
-          text: `Claimed Meteora DBC creator SOL fees for $${token.symbol}!`,
-          sig,
-        });
-        refreshBalance();
-        loadDashboardData();
-      } catch (err) {
-        setActionBanner({
-          type: 'err',
-          text:
-            err instanceof Error
-              ? err.message
-              : 'Creator fee claim failed on-chain.',
-        });
-      } finally {
-        setClaimingMint(null);
-      }
+    if (!connected || !publicKey) {
+      setVisible(true);
       return;
     }
 
-    // Demo showcase token feedback
+    if (publicKey.toBase58() !== token.creator) {
+      setActionBanner({
+        type: 'err',
+        text: `Only the creator wallet (${shortAddr(token.creator)}) can claim Meteora DBC fees for $${token.symbol}.`,
+      });
+      return;
+    }
+
     setClaimingMint(token.mint);
-    setTimeout(() => {
-      setClaimingMint(null);
+    try {
+      const tx = await buildClaimCreatorFeeTx({
+        connection,
+        poolAddress: token.poolAddress,
+        creator: publicKey,
+        receiver: publicKey,
+      });
+      const sig = await sendTransaction(tx, connection);
+      const latest = await connection.getLatestBlockhash('confirmed');
+      await connection.confirmTransaction(
+        { signature: sig, ...latest },
+        'confirmed'
+      );
       setActionBanner({
         type: 'ok',
-        text: `Demo Preview: On-chain launches claim ${token.unclaimedCreatorFeeQuote.toFixed(4)} ${token.quoteAsset} directly via Meteora DBC claimCreatorTradingFee! Launch a real token on /print to test live Devnet claims.`,
+        text: `Claimed Meteora DBC creator SOL fees for $${token.symbol}!`,
+        sig,
       });
-    }, 500);
+      refreshBalance();
+      loadDashboardData();
+    } catch (err) {
+      setActionBanner({
+        type: 'err',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Creator fee claim failed on-chain.',
+      });
+    } finally {
+      setClaimingMint(null);
+    }
   };
 
   const handleStakingAction = async (
@@ -377,14 +379,15 @@ function ProfileDashboardInner() {
               )}
 
               <button
+                id="airdrop"
                 type="button"
                 disabled={airdropping || network !== 'devnet'}
                 onClick={handleDevnetAirdrop}
-                className="px-4 py-2.5 rounded-md border border-[#00ff94]/50 bg-[#00ff94]/12 hover:bg-[#00ff94]/20 disabled:opacity-45 font-mono text-xs font-bold text-[#00ff94] inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2.5 rounded-md border border-[#00ff94]/50 bg-[#00ff94]/12 hover:bg-[#00ff94]/20 disabled:opacity-45 disabled:cursor-not-allowed font-mono text-xs font-bold text-[#00ff94] inline-flex items-center gap-1.5 cursor-pointer"
                 title={
                   network === 'devnet'
                     ? 'Request 2 Devnet SOL from Solana Faucet'
-                    : 'Switch to Devnet for free faucet SOL'
+                    : 'Faucet is available on Devnet only — switch network toggle in navbar to DEVNET'
                 }
               >
                 {airdropping ? (
@@ -394,7 +397,9 @@ function ProfileDashboardInner() {
                 )}
                 {airdropping
                   ? 'AIRDROPPING...'
-                  : '1-CLICK DEVNET FAUCET (+2 SOL)'}
+                  : network === 'devnet'
+                    ? '1-CLICK DEVNET FAUCET (+2 SOL)'
+                    : 'DEVNET FAUCET (+2 SOL · DEVNET ONLY)'}
               </button>
 
               <Link
@@ -527,28 +532,33 @@ function ProfileDashboardInner() {
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowDemoTokens((v) => !v)}
-              className="px-3 py-1.5 rounded border border-[#2b2b2b] bg-[#101010] hover:border-[#3f3f3f] font-mono text-[11px] text-[#a6a6a6] hover:text-[#f0f0f0] cursor-pointer"
-            >
-              {showDemoTokens ? 'HIDE SHOWCASE POOLS' : 'PREVIEW SHOWCASE POOLS'}
-            </button>
+            <span className="px-3 py-1 rounded border border-[#2b2b2b] bg-[#101010] font-mono text-[11px] text-[#00ff94]">
+              LIVE {network.toUpperCase()} RPC
+            </span>
           </div>
 
           {loading ? (
             <div className="p-8 text-center font-mono text-xs text-[#757575]">
-              Loading creator pools...
+              Loading on-chain creator pools...
             </div>
           ) : createdTokens.length === 0 ? (
             <div className="p-10 text-center font-mono text-xs text-[#757575] flex flex-col items-center gap-3">
               <Rocket className="w-7 h-7 text-[#525252]" />
               <p>
                 {activeAddress
-                  ? 'No Meteora DBC tokens launched by this wallet yet.'
-                  : 'Connect your Solana wallet to manage launched tokens and claim SOL trading fees.'}
+                  ? `No Meteora DBC pools created by this wallet on Solana ${network.toUpperCase()} yet.`
+                  : 'Connect your Solana wallet to view launched Meteora DBC pools and claim SOL trading fees.'}
               </p>
               <div className="flex gap-2">
+                {!connected && (
+                  <button
+                    type="button"
+                    onClick={() => setVisible(true)}
+                    className="px-4 py-2 rounded border border-[#04aef0]/50 bg-[#04aef0]/15 text-[#04aef0] hover:bg-[#04aef0]/25 font-bold uppercase cursor-pointer"
+                  >
+                    CONNECT WALLET
+                  </button>
+                )}
                 <Link
                   href="/print"
                   className="shimmer-conic-button rounded-md"
@@ -557,13 +567,6 @@ function ProfileDashboardInner() {
                     PRINT YOUR FIRST TOKEN
                   </span>
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => setShowDemoTokens(true)}
-                  className="px-4 py-2 rounded border border-[#2b2b2b] bg-[#151515] text-[#bebebe] hover:text-white cursor-pointer"
-                >
-                  PREVIEW DEMO CREATOR UI
-                </button>
               </div>
             </div>
           ) : (
@@ -593,13 +596,13 @@ function ProfileDashboardInner() {
                             ${t.symbol}
                           </span>
                           <FeeModelBadge model={t.feeSink} compact />
-                          {t.isOnChain ? (
+                          {t.isMigrated ? (
                             <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#00ff94]/15 text-[#00ff94] border border-[#00ff94]/35">
-                              ON-CHAIN DBC
+                              DAMM V2
                             </span>
                           ) : (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#f8ec1d]/10 text-[#f8ec1d] border border-[#f8ec1d]/30">
-                              DEMO
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#04aef0]/15 text-[#04aef0] border border-[#04aef0]/35">
+                              ON-CHAIN DBC
                             </span>
                           )}
                         </div>
