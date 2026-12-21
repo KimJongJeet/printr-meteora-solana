@@ -56,16 +56,12 @@ export function Footer() {
 
             <div className="flex flex-wrap items-center gap-4">
               <BracketLink href="/landing" label="About" />
-              <BracketLink href="/#terms" label="Terms" />
-              <BracketLink href="/#privacy" label="Privacy" />
               <BracketLink href="https://printr.gitbook.io/printr-docs" label="Docs" external />
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
             <BracketLink href="https://x.com/printr_money" label="X" external />
-            <BracketLink href="https://discord.com" label="Discord" external />
-            <BracketLink href="https://t.me" label="TG" external />
           </div>
         </div>
 
