@@ -833,13 +833,18 @@ export async function discoverLiveMeteoraPools(
       const { connection, rpcUrl } = createServerConnection(network);
       const client = createDbcClient(connection);
 
-      // 1. Fetch recent DBC program signatures & batch-fetch up to 35 non-errored transactions
+      // 1. Fetch recent DBC program signatures & evenly sample up to 45 non-errored transactions
+      // across a wider window so the feed captures many distinct pools rather than one hot pool.
       const sigInfos = await connection.getSignaturesForAddress(
         DBC_PROGRAM_ID,
-        { limit: 75 },
+        { limit: 200 },
         'confirmed'
       );
-      const validSigInfos = sigInfos.filter((s) => !s.err).slice(0, 35);
+      const nonErrSigs = sigInfos.filter((s) => !s.err);
+      const step = Math.max(1, Math.floor(nonErrSigs.length / 45));
+      const validSigInfos = nonErrSigs
+        .filter((_, idx) => idx % step === 0)
+        .slice(0, 45);
       if (validSigInfos.length === 0) {
         cache[network] = { tokens: [], fetchedAt: Date.now() };
         return [];

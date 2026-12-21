@@ -1,6 +1,9 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
 import { PrintrLogo } from '@/components/brand/PrintrLogo';
+import { usePrintrNetwork } from '@/components/providers/SolanaProvider';
 
 function BracketLink({
   href,
@@ -42,6 +45,9 @@ function BracketLink({
 }
 
 export function Footer() {
+  const { network } = usePrintrNetwork();
+  const clusterSuffix = network === 'devnet' ? '?cluster=devnet' : '';
+
   return (
     <footer className="mt-16 border-t border-[#2b2b2b] bg-[#0a0a0a] font-mono">
       <div className="mx-auto flex w-full max-w-[1920px] flex-col gap-8 px-6 py-14 sm:px-8">
@@ -78,7 +84,7 @@ export function Footer() {
             <span>
               PROGRAM:{' '}
               <a
-                href="https://solscan.io/account/dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN?cluster=devnet"
+                href={`https://solscan.io/account/dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN${clusterSuffix}`}
                 target="_blank"
                 rel="noreferrer"
                 className="text-[#a6a6a6] underline decoration-[#333333] underline-offset-4 hover:text-[#04aef0]"
