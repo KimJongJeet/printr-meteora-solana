@@ -9,10 +9,6 @@ import {
 import { getQuoteDecimals } from '@/lib/solana/constants';
 import { createRpcConnection } from '@/lib/solana/dbc-client';
 import { fetchPoolLiveState } from '@/lib/solana/fees';
-import {
-  discoverLiveMeteoraPools,
-  fetchOnChainCreatorPools,
-} from '@/lib/solana/live-discovery';
 import { getLiveSolPrice } from '@/lib/solana/sol-price';
 import type {
   FeeSinkModel,
@@ -56,61 +52,6 @@ async function hydrateOnChainToken(
   }
 }
 
-function mergeTokenRecords(
-  printrTokens: PrintrTokenRecord[],
-  liveTokens: PrintrTokenRecord[],
-  creatorTokens: PrintrTokenRecord[]
-): PrintrTokenRecord[] {
-  const byMint = new Map<string, PrintrTokenRecord>();
-
-  // First add Printr-launched tokens from Neon (preserving Printr feeSink, profileId, PoB staking, burns)
-  for (const t of printrTokens) {
-    if (t.isDemo || !t.isOnChain) continue;
-    byMint.set(t.mint, { ...t, isDemo: false, isOnChain: true });
-  }
-
-  // Merge live on-chain discovered pools & creator pools
-  for (const live of [...creatorTokens, ...liveTokens]) {
-    if (live.isDemo) continue;
-    const existing = byMint.get(live.mint);
-    if (existing) {
-      // Refresh live market & curve telemetry while keeping Printr-specific metadata
-      byMint.set(live.mint, {
-        ...existing,
-        image: existing.image || live.image,
-        priceUsd: live.priceUsd > 0 ? live.priceUsd : existing.priceUsd,
-        priceQuote: live.priceQuote > 0 ? live.priceQuote : existing.priceQuote,
-        marketCapUsd:
-          live.marketCapUsd > 0 ? live.marketCapUsd : existing.marketCapUsd,
-        volume24hUsd: Math.max(existing.volume24hUsd, live.volume24hUsd),
-        txns24h: Math.max(existing.txns24h, live.txns24h),
-        change24hPct:
-          live.change24hPct !== 0 ? live.change24hPct : existing.change24hPct,
-        quoteReserve: live.quoteReserve,
-        migrationQuoteThreshold:
-          live.migrationQuoteThreshold > 0
-            ? live.migrationQuoteThreshold
-            : existing.migrationQuoteThreshold,
-        curveProgressPct: live.curveProgressPct,
-        isMigrated: live.isMigrated || existing.isMigrated,
-        dammV2PoolAddress:
-          live.dammV2PoolAddress ?? existing.dammV2PoolAddress,
-        unclaimedCreatorFeeQuote: live.unclaimedCreatorFeeQuote,
-        totalFeesGeneratedQuote: Math.max(
-          existing.totalFeesGeneratedQuote,
-          live.totalFeesGeneratedQuote
-        ),
-        isDemo: false,
-        isOnChain: true,
-      });
-    } else {
-      byMint.set(live.mint, { ...live, isDemo: false, isOnChain: true });
-    }
-  }
-
-  return Array.from(byMint.values());
-}
-
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
 
@@ -142,36 +83,7 @@ export async function GET(request: NextRequest) {
   ]);
   const solPriceUsd = liveSolPrice.solPriceUsd;
 
-  // Optionally hydrate real Printr-launched on-chain pools in Neon
-  if (hydrate) {
-    const onChainPools = db.tokens
-      .filter(
-        (t) =>
-          t.isOnChain &&
-          !t.isDemo &&
-          (networkParam === 'all' || t.network === targetNetwork)
-      )
-      .slice(0, 8);
-    if (onChainPools.length > 0) {
-      const results = await Promise.all(
-        onChainPools.map((t) => hydrateOnChainToken(t, solPriceUsd))
-      );
-      if (results.some(Boolean)) {
-        await savePrintrDbAsync(db);
-      }
-    }
-  }
-
-  // Discover live on-chain Meteora DBC pools (and creator pools when ?creator= is provided)
-  const [liveDiscovered, creatorDiscovered] = await Promise.all([
-    discoverLiveMeteoraPools(targetNetwork, solPriceUsd, 18).catch(() => []),
-    creator
-      ? fetchOnChainCreatorPools(creator, targetNetwork, solPriceUsd).catch(
-          () => []
-        )
-      : Promise.resolve([]),
-  ]);
-
+  // Live-hydrate Printr-launched on-chain pools from Helius RPC
   const printrNetworkTokens = db.tokens.filter(
     (t) =>
       !t.isDemo &&
@@ -179,11 +91,21 @@ export async function GET(request: NextRequest) {
       (networkParam === 'all' || t.network === targetNetwork)
   );
 
-  const allRealTokens = mergeTokenRecords(
-    printrNetworkTokens,
-    liveDiscovered,
-    creatorDiscovered
-  );
+  if (printrNetworkTokens.length > 0) {
+    const toHydrate = printrNetworkTokens.slice(0, hydrate ? 16 : 8);
+    const results = await Promise.all(
+      toHydrate.map((t) => hydrateOnChainToken(t, solPriceUsd))
+    );
+    if (results.some(Boolean)) {
+      await savePrintrDbAsync(db);
+    }
+  }
+
+  const allRealTokens = printrNetworkTokens.map((t) => ({
+    ...t,
+    isDemo: false,
+    isOnChain: true,
+  }));
 
   let tokens = [...allRealTokens];
 

@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, ArrowUpRight, Radio } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowUpRight, Radio, Rocket } from 'lucide-react';
 import type { PrintrTokenRecord } from '@/types/printr';
-import { AntiVampBadge, FeeModelBadge } from '@/components/brand/PrintrLogo';
+import { AntiVampBadge, FatChoiIcon, FeeModelBadge } from '@/components/brand/PrintrLogo';
 import { formatCompactUsd, formatTokenPriceUsd } from '@/lib/format-price';
 
 interface TrendingCoverflowProps {
@@ -248,8 +249,27 @@ export function TrendingCoverflow({
             <div className="hidden sm:block h-[310px] w-[270px] rounded-md border border-[#2b2b2b] bg-[#101010]/70 animate-pulse" />
           </div>
         ) : count === 0 ? (
-          <div className="rounded-lg border border-[#2b2b2b] bg-[#101010] px-8 py-10 text-center font-mono text-xs text-[#757575]">
-            No trending tokens yet. Be the first to launch on Printr Solana!
+          <div className="relative z-20 mx-4 flex max-w-md flex-col items-center gap-4 overflow-hidden rounded-lg border border-[#2b2b2b] bg-[#101010]/95 px-8 py-9 text-center shadow-2xl">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#04aef0] via-[#d1157a] to-[#f8ec1d]" />
+            <div className="shimmer-border rounded-full p-[1.5px]">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#0a0a0a]">
+                <FatChoiIcon className="h-11 w-11" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <div className="font-monument text-sm font-bold uppercase tracking-tight text-white">
+                READY FOR THE FIRST PRINT
+              </div>
+              <p className="font-mono text-xs leading-relaxed text-[#a6a6a6]">
+                No tokens have been launched on Printr yet on this network. Launch the first Meteora DBC bonding curve now.
+              </p>
+            </div>
+            <Link href="/print" className="shimmer-conic-button h-11">
+              <span className="shimmer-conic-button-inner px-5 font-monument text-[11px] font-bold uppercase tracking-wider">
+                <Rocket className="h-3.5 w-3.5 text-[#f8ec1d]" />
+                <span>LAUNCH FIRST TOKEN</span>
+              </span>
+            </Link>
           </div>
         ) : (
           <div
