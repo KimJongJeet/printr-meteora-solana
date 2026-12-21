@@ -25,9 +25,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Printr — Launch, Trade & Stake Solana Tokens on Meteora DBC',
+  title: 'Printr — The Web3 Token Creation Platform',
   description:
-    'Built for holders, powered by believers. Launch customizable Meteora Dynamic Bonding Curve tokens on Solana with Proof of Belief staking, Buyback & Burn, Anti-Vamp protection, and auto-graduation to DAMM v2.',
+    'Built for holders, powered by believers. Launch customizable bonding curve tokens on Solana with Proof of Belief staking, Buyback & Burn, Anti-Vamp protection, and auto-graduation to locked liquidity.',
 };
 
 export const viewport: Viewport = {

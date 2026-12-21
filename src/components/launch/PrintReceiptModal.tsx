@@ -164,20 +164,20 @@ export function PrintReceiptModal({
             {/* On-Chain Addresses */}
             <div className="space-y-2 border-b border-dashed border-[#333333] py-3.5 font-mono text-xs">
               <div className="text-[10px] font-bold uppercase tracking-wider text-[#757575]">
-                ON-CHAIN METEORA DBC DEPLOYMENT
+                ON-CHAIN PRINTR DEPLOYMENT
               </div>
 
               {[
                 { key: 'mint', label: 'MINT ADDRESS', val: receipt.mint, type: 'address' as const },
                 {
                   key: 'pool',
-                  label: 'DBC POOL',
+                  label: 'POOL ADDRESS',
                   val: receipt.poolAddress,
                   type: 'address' as const,
                 },
                 {
                   key: 'config',
-                  label: 'DBC CONFIG',
+                  label: 'CURVE CONFIG',
                   val: receipt.configAddress,
                   type: 'address' as const,
                 },
@@ -280,7 +280,7 @@ export function PrintReceiptModal({
             {/* Verification Seal */}
             <div className="mt-3 flex items-center justify-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[#757575]">
               <ShieldCheck className="h-3.5 w-3.5 text-[#00ff94]" />
-              IMMUTABLE METEORA DBC → DAMM v2 LOCKED LP
+              AUTO-GRADUATE TO LOCKED LP · IMMUTABLE ON SOLANA
             </div>
 
             {/* Primary CTA */}

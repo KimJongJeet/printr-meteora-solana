@@ -87,7 +87,7 @@ export function BuybackBurnPanel({
     if (!isCreator) {
       setStatus({
         type: 'err',
-        text: `Only the pool creator wallet (${shortStr(token.creator)}) can claim Meteora DBC creator fees and execute atomic Buyback & Burn.`,
+        text: `Only the pool creator wallet (${shortStr(token.creator)}) can claim Printr creator fees and execute atomic Buyback & Burn.`,
       });
       return;
     }
@@ -95,7 +95,7 @@ export function BuybackBurnPanel({
     if (token.isMigrated) {
       setStatus({
         type: 'err',
-        text: 'This token has graduated to Meteora DAMM v2. Bonding curve buyback swaps are closed post-graduation.',
+        text: 'This token has graduated to a locked DEX pool. Bonding curve buyback swaps are closed post-graduation.',
       });
       return;
     }
@@ -164,11 +164,10 @@ export function BuybackBurnPanel({
               SOLANA ATOMIC BUYBACK &amp; BURN FLYWHEEL
             </div>
             <p className="text-[11px] text-[#bebebe] mt-0.5">
-              1-click Solana transaction chains{' '}
-              <span className="text-[#04aef0]">claimCreatorTradingFee</span> →{' '}
-              <span className="text-[#bafa77]">Meteora DBC swap2</span> →{' '}
-              <span className="text-[#fa7777]">SPL Token createBurnInstruction</span> to
-              permanently shrink supply.
+              1-click Solana transaction:{' '}
+              <span className="text-[#04aef0]">Claim Accrued Fees</span> →{' '}
+              <span className="text-[#bafa77]">Open-Market Buyback</span> →{' '}
+              <span className="text-[#fa7777]">Permanent Supply Burn</span>.
             </p>
           </div>
         </div>
@@ -203,8 +202,8 @@ export function BuybackBurnPanel({
           <span>
             Connect the pool creator wallet (
             <span className="text-[#f0f0f0] font-semibold">{shortStr(token.creator)}</span>) to
-            harvest accrued Meteora DBC creator fees and execute an atomic on-chain Buyback &amp;
-            Burn.
+            harvest accrued Printr bonding curve creator fees and execute an atomic on-chain
+            Buyback &amp; Burn.
           </span>
         </div>
       ) : !isCreator ? (
@@ -213,16 +212,15 @@ export function BuybackBurnPanel({
           <span>
             Connected wallet ({shortStr(publicKey?.toBase58() ?? '')}) is not the pool creator (
             <span className="text-white font-semibold">{shortStr(token.creator)}</span>). Only the
-            creator wallet can invoke{' '}
-            <code className="text-[#04aef0]">claimCreatorTradingFee</code>.
+            creator wallet can claim accrued creator fees and trigger Buyback &amp; Burn.
           </span>
         </div>
       ) : token.isMigrated ? (
         <div className="rounded-md border border-[#00ff94]/35 bg-[#00ff94]/10 px-3.5 py-2.5 font-mono text-[11px] text-[#bebebe] flex items-start gap-2">
           <Info className="w-4 h-4 text-[#00ff94] shrink-0 mt-0.5" />
           <span>
-            This pool has graduated to Meteora DAMM v2. Bonding curve buyback swaps are closed;
-            claim any remaining DBC creator fees from your Creator Profile.
+            This pool has graduated to a locked DEX pool. Bonding curve buyback swaps are closed;
+            claim any remaining creator fees from your Creator Profile.
           </span>
         </div>
       ) : !hasUnclaimedFees ? (

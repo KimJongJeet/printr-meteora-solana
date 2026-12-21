@@ -46,7 +46,7 @@ const TAG_STYLES: Record<
     fill: 'rgba(4, 174, 240, 0.22)',
     stroke: '#04aef0',
     text: '#04aef0',
-    defaultLabel: 'METEORA POOL',
+    defaultLabel: 'BONDING CURVE',
   },
   vault: {
     badge: 'bg-[#d1157a]/20 text-[#ec6bff] border-[#d1157a]/50',
@@ -116,8 +116,8 @@ export function HoldersPanel({
         const label =
           tag === 'pool'
             ? token.isMigrated
-              ? 'METEORA DAMM V2 LP'
-              : 'METEORA DBC CURVE'
+              ? 'LOCKED DEX LP'
+              : 'BONDING CURVE'
             : TAG_STYLES[tag].defaultLabel;
         return {
           address: h.address,
@@ -194,8 +194,7 @@ export function HoldersPanel({
         <Users className="w-6 h-6 text-[#525252]" />
         <p className="text-[#bebebe] font-semibold">No holder accounts indexed yet</p>
         <p className="text-[11px] max-w-md">
-          Largest SPL token accounts are queried live from Solana RPC (
-          <code className="text-[#04aef0]">getTokenLargestAccounts</code>) on{' '}
+          Largest SPL token accounts are queried live from Solana RPC on{' '}
           {activeNetwork.toUpperCase()}.
         </p>
       </div>

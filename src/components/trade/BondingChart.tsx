@@ -400,7 +400,7 @@ export function BondingChart({ token, ohlcv, trades = [] }: BondingChartProps) {
         {/* Graduation Target Indicator */}
         <div className="flex items-center gap-1.5 text-[10px]">
           <span className="inline-block w-3 border-t border-dashed border-[#04aef0]" />
-          <span className="text-[#a6a6a6]">DAMM V2 GRAD:</span>
+          <span className="text-[#a6a6a6]">GRAD TARGET:</span>
           <span className="text-[#04aef0] font-semibold">
             {formatY(gradTarget)}
           </span>

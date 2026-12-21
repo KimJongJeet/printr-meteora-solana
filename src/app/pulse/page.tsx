@@ -176,7 +176,7 @@ function PulseCard({
             )}
             {token.isOnChain && (
               <span className="font-mono text-[9px] px-1 py-0.5 rounded bg-[#00ff94]/15 text-[#00ff94] border border-[#00ff94]/30">
-                LIVE DBC
+                {token.isMigrated ? 'LOCKED LP' : 'BONDING CURVE'}
               </span>
             )}
           </div>
@@ -206,7 +206,7 @@ function PulseCard({
                 }
               >
                 {token.isMigrated
-                  ? 'DAMM V2'
+                  ? 'GRADUATED'
                   : `${token.curveProgressPct.toFixed(0)}%`}
               </strong>
             </span>
@@ -227,7 +227,7 @@ function PulseCard({
           }`}
           title={
             token.isMigrated
-              ? `Graduated to Meteora DAMM v2 — open $${token.symbol} terminal`
+              ? `Graduated to locked DEX pool — open $${token.symbol} terminal`
               : `On-chain Quick Buy ${quickBuyAmount} ${token.quoteAsset}`
           }
         >
@@ -237,7 +237,7 @@ function PulseCard({
             <>
               <span className="inline-flex items-center gap-0.5">
                 <Rocket className="w-3 h-3" />
-                DAMM V2
+                LOCKED LP
               </span>
               <span className="text-[9px] text-[#f0f0f0]/80">JUPITER</span>
             </>

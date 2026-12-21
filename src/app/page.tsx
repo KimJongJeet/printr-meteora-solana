@@ -3,13 +3,11 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Rocket, ExternalLink, Activity, Layers, Lock } from 'lucide-react';
+import { Rocket, Activity, Layers, Lock } from 'lucide-react';
 import type { PrintrTokenRecord } from '@/types/printr';
 import { usePrintrNetwork } from '@/components/providers/SolanaProvider';
 import { TrendingCoverflow } from '@/components/home/TrendingCoverflow';
 import { MarketplaceTable } from '@/components/home/MarketplaceTable';
-
-const DBC_PROGRAM_ID = 'dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN';
 
 function formatCompactUsd(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return '$0';
@@ -82,8 +80,6 @@ function MarketplaceHomeContent() {
     };
   }, [tokens]);
 
-  const solscanCluster = network === 'devnet' ? '?cluster=devnet' : '';
-
   return (
     <div className="relative flex flex-col pb-12">
       {/* Ambient Magenta Radial Hero Glow */}
@@ -110,7 +106,7 @@ function MarketplaceHomeContent() {
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#04aef0]/35 bg-[#04aef0]/10 px-2.5 py-0.5 text-[#5fd4ff]">
                   <Layers className="h-3 w-3" />
-                  <span>METEORA DBC → DAMM V2</span>
+                  <span>PRINTR V2 · BONDING CURVES</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2b2b2b] bg-[#151515] px-2.5 py-0.5 text-[#dddddd]">
                   <span className="text-[#757575]">SOL</span>
@@ -121,13 +117,13 @@ function MarketplaceHomeContent() {
               </div>
 
               <h2 className="font-monument text-lg sm:text-2xl font-bold uppercase tracking-tight text-white">
-                Create tokens on Meteora Solana now
+                Create tokens on Solana now
               </h2>
 
               <p className="max-w-2xl font-mono text-xs text-[#a6a6a6]">
-                Configure custom bonding curves, Proof of Belief staking vaults,
-                atomic Buyback &amp; Burn, Anti-Vamp 48h locks, and auto-graduation
-                into locked Meteora DAMM v2 liquidity.
+                Configure custom bonding curves, Proof of Belief staking,
+                automatic Buyback &amp; Burn, Anti-Vamp 48h locks, and auto-graduation
+                into permanently locked liquidity.
               </p>
             </div>
 
@@ -178,28 +174,27 @@ function MarketplaceHomeContent() {
               <span className="font-monument text-lg sm:text-xl font-bold text-[#bafa77]">
                 {formatCompactUsd(stats.totalVolume24h)}
               </span>
-              <span className="text-[10px] text-[#757575]">DBC + DAMM V2</span>
+              <span className="text-[10px] text-[#757575]">CURVE + DEX</span>
             </div>
           </div>
 
-          <a
-            href={`https://solscan.io/account/${DBC_PROGRAM_ID}${solscanCluster}`}
-            target="_blank"
-            rel="noreferrer"
-            className="group rounded-lg border border-[#2b2b2b] bg-[#101010] px-4 py-3.5 transition-colors hover:border-[#04aef0]/60 hover:bg-[#151515]"
-          >
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-[#757575]">
-              <span>METEORA DBC PROGRAM</span>
-              <ExternalLink className="h-3 w-3 text-[#525252] group-hover:text-[#04aef0]" />
+          <div className="rounded-lg border border-[#2b2b2b] bg-[#101010] px-4 py-3.5">
+            <div className="text-[10px] uppercase tracking-wider text-[#757575]">
+              FEE MODELS
             </div>
-            <div className="mt-1.5 text-sm font-semibold text-[#5fd4ff] truncate">
-              {DBC_PROGRAM_ID.slice(0, 8)}...{DBC_PROGRAM_ID.slice(-6)}
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="font-monument text-sm sm:text-base font-bold text-[#5fd4ff]">
+                5 ROUTING MODES
+              </span>
+              <span className="text-[10px] text-[#757575]">
+                PoB · BURN · LP+ · DEV · 0%
+              </span>
             </div>
-          </a>
+          </div>
 
           <div className="rounded-lg border border-[#2b2b2b] bg-[#101010] px-4 py-3.5">
             <div className="text-[10px] uppercase tracking-wider text-[#757575]">
-              GRADUATED TO DAMM V2
+              GRADUATED
             </div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="font-monument text-lg sm:text-xl font-bold text-[#f0f0f0]">

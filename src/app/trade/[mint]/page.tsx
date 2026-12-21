@@ -237,7 +237,7 @@ export default function TradeTerminalPage() {
 
       setGradStatus({
         type: 'ok',
-        text: 'Graduated to Meteora DAMM v2! Liquidity is now permanently locked on-chain.',
+        text: 'Graduated to DEX! Liquidity is now permanently locked on-chain.',
         sig,
       });
       fetchTokenBundle(true);
@@ -247,7 +247,7 @@ export default function TradeTerminalPage() {
         text:
           err instanceof Error
             ? err.message
-            : 'DAMM v2 migration failed.',
+            : 'DEX graduation failed.',
       });
     } finally {
       setGraduating(false);
@@ -258,7 +258,7 @@ export default function TradeTerminalPage() {
     return (
       <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center font-mono text-sm text-[#757575] gap-2">
         <Loader2 className="w-5 h-5 animate-spin text-[#04aef0]" />
-        HYDRATING METEORA DBC TERMINAL...
+        LOADING PRINTR TERMINAL...
       </div>
     );
   }
@@ -343,7 +343,7 @@ export default function TradeTerminalPage() {
                   </span>
                   {token.isMigrated ? (
                     <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#00ff94]/15 text-[#00ff94] border border-[#00ff94]/40">
-                      GRADUATED · METEORA DAMM V2
+                      GRADUATED · LOCKED LP
                     </span>
                   ) : (
                     <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#191919] text-[#a6a6a6] border border-[#2b2b2b]">
@@ -419,15 +419,15 @@ export default function TradeTerminalPage() {
           <div className="flex flex-col gap-2 pt-3 border-t border-[#1f1f1f]">
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
               <span className="text-[#bebebe] font-semibold">
-                METEORA DBC BONDING PROGRESS:{' '}
+                BONDING CURVE PROGRESS:{' '}
                 <span className="text-[#f0f0f0]">
                   {token.curveProgressPct.toFixed(1)}%
                 </span>
               </span>
               <span className="text-[#a6a6a6]">
                 {token.isMigrated
-                  ? '100% Migrated to Meteora DAMM v2 (Locked LP)'
-                  : `${remainingQuoteToGrad.toFixed(2)} ${token.quoteAsset} left to DAMM v2 graduation`}
+                  ? '100% Graduated · Liquidity Locked'
+                  : `${remainingQuoteToGrad.toFixed(2)} ${token.quoteAsset} left to graduate`}
               </span>
             </div>
 
@@ -444,10 +444,10 @@ export default function TradeTerminalPage() {
                 <div className="font-mono">
                   <div className="text-xs font-bold text-[#00ff94] flex items-center gap-1.5">
                     <Rocket className="w-4 h-4" />
-                    BONDING CURVE COMPLETE — READY FOR METEORA DAMM V2 MIGRATION!
+                    BONDING CURVE COMPLETE — READY TO GRADUATE TO DEX!
                   </div>
                   <p className="text-[11px] text-[#bebebe] mt-0.5">
-                    Anyone can permissionlessly trigger migration (`migrateToDammV2`) to lock LP permanently on Meteora DAMM v2.
+                    Anyone can permissionlessly trigger DEX graduation to permanently lock liquidity on-chain.
                   </p>
                 </div>
                 <button
@@ -463,8 +463,8 @@ export default function TradeTerminalPage() {
                       <Rocket className="w-4 h-4 text-[#00ff94]" />
                     )}
                     {graduating
-                      ? 'MIGRATING TO DAMM V2...'
-                      : 'GRADUATE TO METEORA DAMM V2'}
+                      ? 'GRADUATING TO DEX...'
+                      : 'GRADUATE TO DEX'}
                   </span>
                 </button>
               </div>
@@ -516,7 +516,7 @@ export default function TradeTerminalPage() {
               onClick={() => handleCopy('pool', token.poolAddress)}
               className="inline-flex items-center gap-1.5 text-[#a6a6a6] hover:text-[#f0f0f0] cursor-pointer"
             >
-              <span className="text-[#757575]">DBC POOL:</span>
+              <span className="text-[#757575]">POOL:</span>
               <span className="text-[#04aef0]">{shortAddr(token.poolAddress)}</span>
               {copiedKey === 'pool' ? (
                 <Check className="w-3.5 h-3.5 text-[#bafa77]" />
@@ -531,7 +531,7 @@ export default function TradeTerminalPage() {
                 onClick={() => handleCopy('damm', token.dammV2PoolAddress!)}
                 className="inline-flex items-center gap-1.5 text-[#a6a6a6] hover:text-[#f0f0f0] cursor-pointer"
               >
-                <span className="text-[#757575]">DAMM V2:</span>
+                <span className="text-[#757575]">DEX POOL:</span>
                 <span className="text-[#00ff94]">
                   {shortAddr(token.dammV2PoolAddress)}
                 </span>
@@ -835,7 +835,7 @@ export default function TradeTerminalPage() {
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#757575]">Curve / DAMM v2 LP Ratio</span>
+                  <span className="text-[#757575]">Curve / LP Ratio</span>
                   <span className="text-[#04aef0]">
                     {token.supplyOnCurvePct}% Curve / {100 - token.supplyOnCurvePct}% LP
                   </span>
@@ -856,7 +856,19 @@ export default function TradeTerminalPage() {
                 <div className="flex justify-between">
                   <span className="text-[#757575]">Execution Layer</span>
                   <span className="text-[#bebebe] text-right max-w-[200px]">
-                    {feeInfo.executionLayer}
+                    {(
+                      {
+                        stake_pool: 'Printr Staking Vault + On-Chain Curve Fees',
+                        dev: 'Native On-Chain Creator Claim',
+                        buyback: '1-Click Atomic On-Chain (Buyback + Burn)',
+                        liquidity_pool: 'Native On-Chain LP Auto-Compounding',
+                        none: 'Native On-Chain (0% Creator Split)',
+                      } as Record<string, string>
+                    )[token.feeSink] ??
+                      feeInfo.executionLayer.replace(
+                        /On-Chain DBC Fees/g,
+                        'On-Chain Curve Fees'
+                      )}
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -864,7 +876,7 @@ export default function TradeTerminalPage() {
                   <span className="text-[#bafa77]">
                     {token.fees.antiSniperEnabled
                       ? `${token.fees.antiSniperStartBps / 100}% → floor (${token.fees.antiSniperDurationSec}s)`
-                      : 'Standard Flat DBC'}
+                      : 'Standard Flat Fee'}
                   </span>
                 </div>
                 <div className="flex justify-between">

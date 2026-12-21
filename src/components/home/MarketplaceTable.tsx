@@ -50,11 +50,11 @@ const SORT_OPTIONS: { value: MarketplaceSortKey; label: string }[] = [
 ];
 
 const PARTNERS = [
-  { name: 'METEORA', tag: 'DBC & DAMM V2', accent: 'hover:border-[#04aef0]/60 hover:text-[#04aef0]' },
+  { name: 'METEORA', tag: 'LIQUIDITY PARTNER', accent: 'hover:border-[#04aef0]/60 hover:text-[#04aef0]' },
   { name: 'SOLANA', tag: 'SVM RUNTIME', accent: 'hover:border-[#00ff94]/60 hover:text-[#00ff94]' },
   { name: 'PHANTOM', tag: 'WALLET', accent: 'hover:border-[#ec6bff]/60 hover:text-[#ec6bff]' },
   { name: 'SOLFLARE', tag: 'WALLET', accent: 'hover:border-[#f8ec1d]/60 hover:text-[#f8ec1d]' },
-  { name: 'DAMM V2', tag: 'LOCKED LP DEX', accent: 'hover:border-[#d1157a]/60 hover:text-[#ff79be]' },
+  { name: 'PRINTR MCP', tag: 'AI AGENT SDK', accent: 'hover:border-[#d1157a]/60 hover:text-[#ff79be]' },
   { name: 'JUPITER', tag: 'ROUTING', accent: 'hover:border-[#bafa77]/60 hover:text-[#bafa77]' },
 ];
 
@@ -371,7 +371,7 @@ export function MarketplaceTable({
                               }
                             >
                               {token.isMigrated
-                                ? 'DAMM v2'
+                                ? 'GRADUATED'
                                 : `${progress.toFixed(0)}%`}
                             </span>
                             <span className="text-[#525252]">

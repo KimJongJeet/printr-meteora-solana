@@ -167,7 +167,7 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
           setQuoteError(
             err instanceof Error
               ? err.message
-              : 'Unable to fetch on-chain Meteora DBC quote.'
+              : 'Unable to fetch on-chain bonding curve quote.'
           );
         }
       } finally {
@@ -199,7 +199,7 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
         <div className="px-4 py-3 bg-[#00ff94]/10 border-b border-[#00ff94]/30 flex items-center justify-between gap-2 font-mono">
           <div className="flex items-center gap-2 text-xs font-bold text-[#00ff94] uppercase">
             <Rocket className="w-4 h-4 shrink-0" />
-            <span>GRADUATED TO METEORA DAMM V2</span>
+            <span>GRADUATED — LIVE ON DEX</span>
           </div>
           <span className="px-2 py-0.5 rounded bg-[#00ff94]/15 border border-[#00ff94]/40 text-[10px] font-bold text-[#00ff94]">
             LP LOCKED
@@ -208,10 +208,9 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
 
         <div className="p-4 flex flex-col gap-4 font-mono">
           <p className="text-xs text-[#bebebe] leading-relaxed">
-            <strong className="text-[#f0f0f0]">${token.symbol}</strong> completed its Meteora
-            Dynamic Bonding Curve and migrated liquidity permanently to{' '}
-            <span className="text-[#00ff94] font-semibold">Meteora DAMM v2</span>. Bonding curve
-            swaps are closed — trade live DEX liquidity below.
+            <strong className="text-[#f0f0f0]">${token.symbol}</strong> completed its Printr bonding
+            curve and migrated into a{' '}
+            <span className="text-[#00ff94] font-semibold">permanently locked liquidity pool</span>.
           </p>
 
           <div className="rounded-lg border border-[#2b2b2b] bg-[#151515] p-3 text-[11px] flex flex-col gap-1.5">
@@ -229,7 +228,7 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
             </div>
             {token.dammV2PoolAddress && (
               <div className="flex justify-between text-[#757575] pt-1 border-t border-[#242424]">
-                <span>DAMM v2 Pool</span>
+                <span>DEX Pool</span>
                 <span className="text-[#00ff94] font-semibold">
                   {token.dammV2PoolAddress.slice(0, 6)}...{token.dammV2PoolAddress.slice(-4)}
                 </span>
@@ -256,7 +255,7 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
               rel="noreferrer"
               className="w-full py-3 px-4 rounded-lg border border-[#04aef0]/50 bg-[#04aef0]/12 hover:bg-[#04aef0]/20 text-[#04aef0] font-mono text-xs font-bold uppercase transition-colors inline-flex items-center justify-center gap-2"
             >
-              <span>VIEW DAMM V2 POOL ON METEORA</span>
+              <span>VIEW LIQUIDITY POOL</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
@@ -362,7 +361,7 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
         message:
           err instanceof Error
             ? err.message
-            : 'On-chain Meteora DBC swap failed.',
+            : 'On-chain bonding curve swap failed.',
       });
     } finally {
       setExecuting(false);
@@ -403,7 +402,7 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
         <div className="flex items-center justify-between font-mono text-[11px]">
           <span className="text-[#00ff94] flex items-center gap-1.5 font-semibold">
             <span className="w-1.5 h-1.5 rounded-full bg-[#00ff94]" />
-            METEORA DBC LIVE SWAP
+            LIVE CURVE SWAP
           </span>
           <button
             type="button"
@@ -578,7 +577,7 @@ export function SwapWidget({ token, onTradeComplete }: SwapWidgetProps) {
             </span>
           </div>
           <div className="flex justify-between text-[#757575]">
-            <span>2. Meteora DBC Dynamic Fee</span>
+            <span>2. Dynamic Pool Fee</span>
             <span className="text-[#bebebe]">
               {(dynamicFeeBps / 100).toFixed(2)}%
             </span>

@@ -167,8 +167,9 @@ export function PartnerOutreachForm() {
           </div>
 
           <p className="mt-4 text-xs leading-relaxed text-[#bebebe]">
-            Thanks, <span className="text-white font-semibold">{receipt.name}</span>.
-            Our partnerships and Meteora integration team has logged your outreach for{' '}
+            Inquiry received — our partnerships team will reach out shortly. Thanks,{' '}
+            <span className="text-white font-semibold">{receipt.name}</span> — we&apos;ve
+            logged your request for{' '}
             <span className="text-[#5fd4ff] font-semibold">{receipt.company}</span> and
             will reply via{' '}
             <span className="text-[#f8ec1d]">{receipt.contact}</span>.
@@ -184,11 +185,9 @@ export function PartnerOutreachForm() {
               <div className="mt-0.5 truncate text-[#f0f0f0]">{receipt.contact}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase text-[#757575]">PERSISTENCE</div>
+              <div className="text-[10px] uppercase text-[#757575]">STATUS</div>
               <div className="mt-0.5 truncate text-[#00ff94]">
-                {receipt.storage === 'neon-postgres' || receipt.storage === 'neon'
-                  ? 'NEON POSTGRES LIVE'
-                  : 'CONFIRMED · LOGGED'}
+                CONFIRMED · LOGGED
               </div>
             </div>
           </div>
@@ -228,7 +227,7 @@ export function PartnerOutreachForm() {
             Looking to integrate Printr?
           </h3>
           <p className="mt-1 font-mono text-xs text-[#757575]">
-            Drop your details below — direct line to our Solana &amp; Meteora DBC desk.
+            Drop your details below — direct line to the Printr partnerships &amp; integrations desk.
           </p>
         </div>
       </div>
@@ -352,7 +351,7 @@ export function PartnerOutreachForm() {
             required
             value={values.reason}
             onChange={(e) => updateField('reason', e.target.value)}
-            placeholder="White-label Meteora DBC launchpad, @printr/sdk or @printr/mcp AI agent launch integration, DAMM v2 liquidity partnership..."
+            placeholder="White-label Printr launchpad, @printr/sdk or @printr/mcp AI agent launch integration, liquidity or ecosystem partnership..."
             className={`w-full resize-none rounded-md border bg-[#151515] p-3.5 text-xs leading-relaxed text-[#f0f0f0] placeholder:text-[#525252] transition-colors focus:bg-[#191919] focus:outline-none ${
               fieldErrors.reason
                 ? 'border-[#f83b3b]/70 focus:border-[#f83b3b]'
@@ -388,8 +387,7 @@ export function PartnerOutreachForm() {
         </div>
 
         <p className="text-center text-[10px] text-[#525252]">
-          Submissions persist directly to Printr&apos;s partner desk via{' '}
-          <span className="text-[#757575]">POST /api/partner-inquiry</span>.
+          Direct line to the Printr partnerships &amp; ecosystem team.
         </p>
       </form>
     </div>

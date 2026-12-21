@@ -202,7 +202,7 @@ export function TrendingCoverflow({
           </h1>
           <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#2b2b2b] bg-[#151515] px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[#a6a6a6]">
             <Radio className="h-3 w-3 text-[#00ff94] animate-pulse" />
-            <span>SOLANA · METEORA DBC</span>
+            <span>SOLANA · LIVE</span>
           </span>
         </div>
 
@@ -261,7 +261,7 @@ export function TrendingCoverflow({
                 READY FOR THE FIRST PRINT
               </div>
               <p className="font-mono text-xs leading-relaxed text-[#a6a6a6]">
-                No tokens have been launched on Printr yet on this network. Launch the first Meteora DBC bonding curve now.
+                No tokens have been launched on Printr yet on this network. Print the first token now.
               </p>
             </div>
             <Link href="/print" className="shimmer-conic-button h-11">
@@ -324,24 +324,14 @@ export function TrendingCoverflow({
                     />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-[#101010]" />
 
-                    {/* Top-Left Overlapping Chain & Protocol Badges */}
+                    {/* Top-Left Chain & Protocol Badges */}
                     <div className="absolute left-3 top-3 flex items-center gap-1.5">
-                      <div className="flex -space-x-1.5">
-                        {/* Solana Badge */}
-                        <span
-                          title="Solana"
-                          className="flex h-6 w-6 items-center justify-center rounded-full border border-[#2b2b2b] bg-[#0a0a0a] text-[10px] font-bold text-[#00ff94]"
-                        >
-                          ◎
-                        </span>
-                        {/* Meteora DBC Badge */}
-                        <span
-                          title="Meteora DBC"
-                          className="flex h-6 w-6 items-center justify-center rounded-full border border-[#2b2b2b] bg-[#151515] font-mono text-[9px] font-bold text-[#04aef0]"
-                        >
-                          M
-                        </span>
-                      </div>
+                      <span
+                        title="Solana"
+                        className="flex h-6 w-6 items-center justify-center rounded-full border border-[#2b2b2b] bg-[#0a0a0a] text-[10px] font-bold text-[#00ff94]"
+                      >
+                        ◎
+                      </span>
 
                       {token.isOnChain ? (
                         <span className="rounded border border-[#00ff94]/40 bg-black/75 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-[#00ff94] backdrop-blur-sm">
@@ -349,7 +339,7 @@ export function TrendingCoverflow({
                         </span>
                       ) : (
                         <span className="rounded border border-[#2b2b2b] bg-black/75 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-[#a6a6a6] backdrop-blur-sm">
-                          METEORA DBC
+                          PRINTR
                         </span>
                       )}
                     </div>
@@ -404,7 +394,7 @@ export function TrendingCoverflow({
                     <div>
                       <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] uppercase">
                         <span className="text-[#757575]">
-                          {token.isMigrated ? 'METEORA DAMM V2' : 'BONDING CURVE'}
+                          {token.isMigrated ? 'LOCKED DEX LP' : 'BONDING CURVE'}
                         </span>
                         <span
                           className={

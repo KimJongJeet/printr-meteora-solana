@@ -236,7 +236,7 @@ function ProfileDashboardInner() {
     if (publicKey.toBase58() !== token.creator) {
       setActionBanner({
         type: 'err',
-        text: `Only the creator wallet (${shortAddr(token.creator)}) can claim Meteora DBC fees for $${token.symbol}.`,
+        text: `Only the creator wallet (${shortAddr(token.creator)}) can claim creator trading fees for $${token.symbol}.`,
       });
       return;
     }
@@ -257,7 +257,7 @@ function ProfileDashboardInner() {
       );
       setActionBanner({
         type: 'ok',
-        text: `Claimed Meteora DBC creator SOL fees for $${token.symbol}!`,
+        text: `Claimed creator SOL trading fees for $${token.symbol}!`,
         sig,
       });
       refreshBalance();
@@ -522,13 +522,10 @@ function ProfileDashboardInner() {
             <div>
               <h2 className="font-monument text-sm sm:text-base font-bold uppercase text-[#f0f0f0] flex items-center gap-2">
                 <Coins className="w-4 h-4 text-[#f8ec1d]" />
-                CREATED TOKENS &amp; METEORA DBC FEE CLAIMS
+                CREATED TOKENS &amp; CREATOR FEE CLAIMS
               </h2>
               <p className="font-mono text-[11px] text-[#757575] mt-0.5">
-                Harvest accrued trading fees directly to your Solana wallet via Meteora DBC{' '}
-                <code className="text-[#04aef0] bg-[#191919] px-1.5 py-0.5 rounded border border-[#2b2b2b]">
-                  claimCreatorTradingFee
-                </code>
+                Harvest accrued creator trading fees directly to your Solana wallet
               </p>
             </div>
 
@@ -546,8 +543,8 @@ function ProfileDashboardInner() {
               <Rocket className="w-7 h-7 text-[#525252]" />
               <p>
                 {activeAddress
-                  ? `No Meteora DBC pools created by this wallet on Solana ${network.toUpperCase()} yet.`
-                  : 'Connect your Solana wallet to view launched Meteora DBC pools and claim SOL trading fees.'}
+                  ? `No Printr tokens created by this wallet on Solana ${network.toUpperCase()} yet.`
+                  : 'Connect your Solana wallet to view launched Printr tokens and claim SOL trading fees.'}
               </p>
               <div className="flex gap-2">
                 {!connected && (
@@ -598,11 +595,11 @@ function ProfileDashboardInner() {
                           <FeeModelBadge model={t.feeSink} compact />
                           {t.isMigrated ? (
                             <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#00ff94]/15 text-[#00ff94] border border-[#00ff94]/35">
-                              DAMM V2
+                              GRADUATED
                             </span>
                           ) : (
                             <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#04aef0]/15 text-[#04aef0] border border-[#04aef0]/35">
-                              ON-CHAIN DBC
+                              BONDING CURVE
                             </span>
                           )}
                         </div>
@@ -657,10 +654,10 @@ function ProfileDashboardInner() {
             <div>
               <h2 className="font-monument text-sm sm:text-base font-bold uppercase text-[#f0f0f0] flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[#ec6bff]" />
-                ACTIVE PROOF OF BELIEF STAKING POSITIONS
+                PROOF OF BELIEF STAKING POSITIONS
               </h2>
               <p className="font-mono text-[11px] text-[#757575] mt-0.5">
-                App-Layer Companion Vault positions distributing Meteora DBC fee revenue
+                Locked Printr V2 staking positions earning proportional SOL trading fee revenue
               </p>
             </div>
             <span className="font-mono text-xs text-[#ec6bff]">

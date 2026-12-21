@@ -227,7 +227,7 @@ export function CurvePreviewChart({
         <div className="flex items-center gap-2">
           <TrendingUp className="h-4 w-4 text-[#04aef0]" />
           <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#f0f0f0]">
-            Meteora DBC Bonding Curve Simulator
+            Bonding Curve Simulator
           </span>
           {devnetFastTest && (
             <span className="rounded border border-[#00ff94]/40 bg-[#00ff94]/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#00ff94]">
@@ -332,7 +332,7 @@ export function CurvePreviewChart({
             fillOpacity="0.04"
           />
 
-          {/* Reserved LP Label */}
+          {/* Reserved DEX LP Label */}
           {xScale(100) - gradX > 46 && (
             <g>
               <text
@@ -340,11 +340,11 @@ export function CurvePreviewChart({
                 y={pad.top + plotH / 2 - 6}
                 textAnchor="middle"
                 fill="#04aef0"
-                fontSize="9.5"
+                fontSize="9"
                 fontWeight="700"
                 fontFamily="var(--font-geist-mono), monospace"
               >
-                DAMM v2 LP
+                {xScale(100) - gradX > 86 ? 'RESERVED DEX LP' : 'DEX LP'}
               </text>
               <text
                 x={gradX + (xScale(100) - gradX) / 2}
@@ -401,7 +401,7 @@ export function CurvePreviewChart({
               fontWeight="700"
               fontFamily="var(--font-geist-mono), monospace"
             >
-              MIGRATION {safeCurvePct}%
+              GRADUATE {safeCurvePct}%
             </text>
           </g>
 
@@ -532,7 +532,7 @@ export function CurvePreviewChart({
           </div>
         </div>
         <div className="rounded border border-[#222222] bg-[#151515] px-2.5 py-2">
-          <div className="font-mono text-[10px] uppercase text-[#757575]">Est. DAMM v2 LP</div>
+          <div className="font-mono text-[10px] uppercase text-[#757575]">Reserved DEX LP</div>
           <div className="mt-0.5 font-mono text-xs font-bold text-[#04aef0]">
             {formatCompactUsd(estDammV2LpUsd)}
           </div>
@@ -572,7 +572,7 @@ export function CurvePreviewChart({
             </p>
             <div className="inline-flex items-center gap-1 rounded bg-[#191919] px-1.5 py-0.5 font-mono text-[10px] text-[#bafa77]">
               <Sparkles className="h-3 w-3" />
-              enableFirstSwapWithMinFee: Creator dev buy skips sniper tax
+              Creator First Buy Protection: Atomic dev buy skips sniper tax
             </div>
           </div>
 

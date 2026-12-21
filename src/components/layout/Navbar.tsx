@@ -34,7 +34,6 @@ const NAV_LINKS = [
   { href: '/landing', label: 'About' },
 ] as const;
 
-const DBC_PROGRAM_ID = 'dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN';
 const SOLANA_BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 function shortenAddress(address: string): string {
@@ -134,8 +133,6 @@ export function Navbar() {
   function toggleNetwork() {
     setNetwork(network === 'devnet' ? 'mainnet-beta' : 'devnet');
   }
-
-  const solscanCluster = network === 'devnet' ? '?cluster=devnet' : '';
 
   return (
     <header className="sticky top-0 z-50 h-20 w-full border-b border-[#2b2b2b] bg-[#0a0a0a]/92 backdrop-blur-md">
@@ -255,7 +252,7 @@ export function Navbar() {
                         PRINTR V2 · SOL
                       </div>
                       <div className="text-[10px] text-[#a6a6a6]">
-                        SOL ${solPriceUsd.toFixed(2)} · Meteora DBC
+                        SOL ${solPriceUsd.toFixed(2)} · Printr V2
                       </div>
                     </div>
                   </div>
@@ -294,29 +291,26 @@ export function Navbar() {
                   <div className="my-1.5 h-px bg-[#2b2b2b]" />
 
                   <a
-                    href={`https://solscan.io/account/${DBC_PROGRAM_ID}${solscanCluster}`}
+                    href="https://printr.gitbook.io/printr-docs"
                     target="_blank"
                     rel="noreferrer"
                     className="flex items-center justify-between rounded-md px-3 py-2 text-[#a6a6a6] transition-colors hover:bg-[#1f1f1f] hover:text-[#f0f0f0]"
                   >
                     <span className="flex items-center gap-2.5">
                       <BookOpen className="h-3.5 w-3.5" />
-                      <span>Meteora DBC Program</span>
+                      <span>Printr Docs</span>
                     </span>
                     <ExternalLink className="h-3 w-3" />
                   </a>
-                  <a
-                    href="https://docs.meteora.ag/"
-                    target="_blank"
-                    rel="noreferrer"
+                  <Link
+                    href="/landing"
                     className="flex items-center justify-between rounded-md px-3 py-2 text-[#a6a6a6] transition-colors hover:bg-[#1f1f1f] hover:text-[#f0f0f0]"
                   >
                     <span className="flex items-center gap-2.5">
                       <BookOpen className="h-3.5 w-3.5" />
-                      <span>Meteora &amp; Printr Docs</span>
+                      <span>About Printr</span>
                     </span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
+                  </Link>
                 </div>
               </div>
             )}

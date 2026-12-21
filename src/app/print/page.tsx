@@ -3,9 +3,9 @@ import type { Metadata } from 'next';
 import { LaunchTokenForm } from '@/components/launch/LaunchTokenForm';
 
 export const metadata: Metadata = {
-  title: 'Print Your Token | Printr V2 on Meteora Solana',
+  title: 'Print Your Token | Printr V2 on Solana',
   description:
-    'Configure Launch Profiles, 5 immutable fee routing models, Anti-Sniper decay, and deploy directly on Solana via Meteora DBC → DAMM v2.',
+    'Configure Launch Profiles, 5 immutable fee routing models, Anti-Sniper decay, and deploy customizable bonding curve tokens on Solana with auto-graduation to locked LP.',
 };
 
 export default function PrintTokenPage() {
@@ -33,9 +33,9 @@ export default function PrintTokenPage() {
           </h1>
           <p className="mx-auto mt-3 max-w-2xl font-mono text-xs text-[#a6a6a6] sm:text-sm">
             Launch real Solana SPL tokens on{' '}
-            <span className="text-[#04aef0]">Meteora Dynamic Bonding Curve</span> with immutable V2
-            fee routing, Anti-Sniper decay, and automatic{' '}
-            <span className="text-[#f8ec1d]">DAMM v2</span> graduation.
+            <span className="text-[#04aef0]">customizable bonding curves</span> with immutable V2
+            fee routing, Anti-Sniper decay, and automatic graduation to{' '}
+            <span className="text-[#f8ec1d]">locked DEX LP</span>.
           </p>
         </header>
 

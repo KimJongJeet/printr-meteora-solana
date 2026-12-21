@@ -76,7 +76,7 @@ const REVENUE_SPLITS = [
     badgeBg: 'bg-[#00ff94]/10 text-[#7cffc3]',
     barBg: 'bg-[#00ff94]',
     summary:
-      'Funds continuous Meteora DBC & DAMM v2 infrastructure, Anti-Vamp protection, AI MCP tooling, and $PRINT ecosystem campaigns.',
+      'Funds continuous Printr V2 bonding curve & locked LP infrastructure, Anti-Vamp protection, AI MCP tooling, and $PRINT ecosystem campaigns.',
   },
 ] as const;
 
@@ -99,7 +99,7 @@ const FLYWHEEL_STEPS: FlywheelStep[] = [
     accent: '#04aef0',
     metric: '4 LAUNCH PROFILES',
     description:
-      'Deploy an SPL token on Meteora DBC in seconds using Memecoin ($3K→$69K), Growth ($5K→$100K), Bluechip ($20K→$200K), or fully Custom curves — or trade live tokens across /, /pulse, and /trade.',
+      'Deploy an SPL token on Solana in seconds using Memecoin ($3K→$69K), Growth ($5K→$100K), Bluechip ($20K→$200K), or fully Custom curves — or trade live tokens across /, /pulse, and /trade.',
     detailPoints: [
       'Choose 1 of 5 immutable fee distribution models at launch',
       'Optional Anti-Sniper exponential fee decay & 0%–69% atomic dev buy',
@@ -122,15 +122,15 @@ const FLYWHEEL_STEPS: FlywheelStep[] = [
   },
   {
     num: '03',
-    title: 'Generate Meteora DBC fees',
+    title: 'Generate bonding curve fees',
     shortTag: 'FEE ENGINE',
     accent: '#d1157a',
     metric: '≤ 2.00% CAPPED',
     description:
-      'Every bonding curve swap collects transparent 3-layer fees (0.40% Platform + up to 0.40% Meteora Dynamic + up to 1.20% Creator Custom Fee) with zero hidden slippage.',
+      'Every bonding curve swap collects transparent 3-layer fees (0.40% Platform + up to 0.40% Pool Dynamic + up to 1.20% Creator Custom Fee) with zero hidden slippage.',
     detailPoints: [
       'Live fee breakdown shown before every swap signature',
-      'Immutable on-chain fee routing via Meteora DBC config',
+      'Immutable on-chain fee routing locked at token launch',
     ],
     Icon: Coins,
   },
@@ -144,7 +144,7 @@ const FLYWHEEL_STEPS: FlywheelStep[] = [
       'Holders and creators lock tokens across 6 fixed tiers (7d, 14d, 30d, 60d, 90d, 180d) to earn weighted shares of real SOL custom fee revenue. No free rides, no early unstaking.',
     detailPoints: [
       'Weighted Stake = Amount × Lock Multiplier (up to 2.5x)',
-      'Anchor 0.31.1 StakePool & RewardVault PDA architecture',
+      'Non-custodial on-chain StakePool & RewardVault architecture',
     ],
     Icon: Lock,
   },
@@ -164,12 +164,12 @@ const FLYWHEEL_STEPS: FlywheelStep[] = [
   },
   {
     num: '06',
-    title: 'Auto-graduate to locked DAMM v2 LP',
+    title: 'Auto-graduate to locked DEX LP',
     shortTag: 'MIGRATION',
     accent: '#f8ec1d',
     metric: 'PERMANENTLY LOCKED LP',
     description:
-      'At 100% curve progress, liquidity migrates permissionlessly from Meteora DBC into a Meteora DAMM v2 pool with permanently locked LP tokens so liquidity can never be pulled.',
+      'At 100% curve progress, liquidity migrates permissionlessly from the bonding curve into a graduated DEX pool with permanently locked LP tokens so liquidity can never be pulled.',
     detailPoints: [
       'Seamless transition from bonding curve to open Solana DEX routing',
       'Post-graduation custom fee schedule up to 1.35% (2.00% total cap)',
@@ -183,7 +183,7 @@ const FLYWHEEL_STEPS: FlywheelStep[] = [
     accent: '#d1157a',
     metric: 'DEFLATIONARY LOOP',
     description:
-      'Post-graduation trading fees continuously execute atomic open-market buybacks & SPL burns, deepen DAMM v2 pool liquidity, or distribute fresh SOL yield back to PoB stakers — restarting the loop.',
+      'Post-graduation trading fees continuously execute atomic open-market buybacks & SPL burns, deepen graduated DEX pool liquidity, or distribute fresh SOL yield back to PoB stakers — restarting the loop.',
     detailPoints: [
       'On-chain Burn TX ledger & Liquidity Compounding modes',
       'Compounding liquidity drives tighter spreads & higher volume',
@@ -217,7 +217,7 @@ const COMPARISON_ROWS: ComparisonRow[] = [
   },
   {
     feature: 'Custom Fees',
-    printr: 'Up to 1.20% DBC / 1.35% DAMM v2 (2.00% Cap)',
+    printr: 'Up to 1.20% Curve / 1.35% Graduated DEX (2.00% Cap)',
     pump: 'Fixed',
     letsbonk: 'Fixed',
     bags: 'Fixed',
@@ -237,7 +237,7 @@ const COMPARISON_ROWS: ComparisonRow[] = [
     bags: 'No',
   },
   {
-    feature: 'DAMM v2 LP Compounding',
+    feature: 'Locked LP Compounding',
     printr: 'Auto-Graduated Locked LP + Post-Grad Compounding',
     pump: 'No',
     letsbonk: 'No',
@@ -261,22 +261,22 @@ const COMPARISON_ROWS: ComparisonRow[] = [
 
 const ECOSYSTEM_PARTNERS = [
   {
-    name: 'METEORA DBC',
-    role: 'Dynamic Bonding Curve Engine',
-    tag: 'dbcij3...MaqN',
+    name: 'METEORA',
+    role: 'Solana Liquidity Infrastructure',
+    tag: 'LIQUIDITY PARTNER',
     accent: '#04aef0',
     description:
-      'Permissionless two-segment bonding curves with configurable migration caps and exponential anti-sniper fee decay.',
+      'Powers deep on-chain liquidity and permanently locked post-graduation pools across the Solana DeFi ecosystem.',
     Icon: TrendingUp,
   },
   {
-    name: 'DAMM V2',
-    role: 'Post-Graduation Locked AMM',
-    tag: 'LOCKED LP',
+    name: 'PRINTR MCP',
+    role: 'Autonomous AI Agent SDK',
+    tag: 'AI AGENT SDK',
     accent: '#d1157a',
     description:
-      'Automatic migration from DBC into deep, permanently locked Meteora DAMM v2 pools with post-grad LP compounding.',
-    Icon: Layers,
+      'Model Context Protocol tools enabling autonomous agents to launch custom bonding curves, quote fees, claim yield, and stake in PoB vaults.',
+    Icon: Terminal,
   },
   {
     name: 'SOLANA',
@@ -311,7 +311,7 @@ const ECOSYSTEM_PARTNERS = [
     tag: 'ROUTING + PRICES',
     accent: '#00ff94',
     description:
-      'Live SOL/USD price feeds and instant ecosystem discoverability once Printr tokens graduate to Meteora DAMM v2.',
+      'Live SOL/USD price feeds and instant ecosystem discoverability once Printr tokens graduate into locked DEX liquidity.',
     Icon: Sparkles,
   },
 ] as const;
@@ -437,7 +437,7 @@ export default function LandingPage() {
           {/* Muted Subtitle */}
           <p className="mt-5 max-w-3xl font-mono text-sm uppercase tracking-[0.16em] text-[#a6a6a6] sm:text-base">
             THE WEB3 TOKEN CREATION PLATFORM ·{' '}
-            <span className="text-[#f0f0f0]">METEORA DBC → DAMM V2</span>
+            <span className="text-[#f0f0f0]">CUSTOM BONDING CURVES · LOCKED LP</span>
           </p>
 
           <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#a6a6a6] sm:text-base">
@@ -445,7 +445,7 @@ export default function LandingPage() {
             <span className="text-[#f0f0f0]">Proof of Belief stakers</span> or{' '}
             <span className="text-[#f0f0f0]">atomic Buyback &amp; Burn</span>, lock
             copycats out with 48h Anti-Vamp protection, and auto-graduate into
-            permanently locked Meteora DAMM v2 pools.
+            permanently locked DEX liquidity.
           </p>
 
           {/* Hero CTA Row */}
@@ -486,7 +486,7 @@ export default function LandingPage() {
                 BONDING &amp; DEX ENGINE
               </div>
               <div className="mt-1 font-monument text-sm font-bold text-[#04aef0]">
-                METEORA DBC → DAMM V2
+                CUSTOM BONDING CURVES
               </div>
             </div>
             <div className="rounded-md border border-[#2b2b2b] bg-[#0a0a0a]/85 px-4 py-3.5">
@@ -531,8 +531,9 @@ export default function LandingPage() {
             </h2>
           </div>
           <p className="max-w-xl font-mono text-xs leading-relaxed text-[#a6a6a6]">
-            Evolved from Printr&apos;s Feb 2026 V1 fee model into Solana&apos;s most
-            transparent, holder-aligned Meteora DBC &amp; DAMM v2 fee architecture.
+            Evolved from Printr&apos;s V1 fee model into Solana&apos;s most
+            transparent, holder-aligned custom bonding curve &amp; graduated DEX
+            fee architecture.
           </p>
         </div>
 
@@ -600,11 +601,11 @@ export default function LandingPage() {
             </div>
 
             <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 font-mono">
-              {/* Meteora DBC Column */}
+              {/* Bonding Curve Column */}
               <div className="rounded-md border border-[#2b2b2b] bg-[#151515] p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-semibold uppercase text-white">
-                    BONDING CURVE (DBC)
+                    CUSTOM BONDING CURVES
                   </span>
                   <span className="text-[11px] text-[#04aef0]">≤ 2.00%</span>
                 </div>
@@ -614,7 +615,7 @@ export default function LandingPage() {
                     <span className="text-[#f0f0f0]">0.40%</span>
                   </div>
                   <div className="flex items-center justify-between text-[#a6a6a6]">
-                    <span>Meteora Dynamic Fee</span>
+                    <span>Pool Dynamic Fee</span>
                     <span className="text-[#f0f0f0]">up to 0.40%</span>
                   </div>
                   <div className="flex items-center justify-between text-[#a6a6a6]">
@@ -630,11 +631,11 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              {/* Meteora DAMM v2 Column */}
+              {/* Graduated DEX Column */}
               <div className="rounded-md border border-[#2b2b2b] bg-[#151515] p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-semibold uppercase text-white">
-                    POST-GRAD (DAMM V2)
+                    GRADUATED DEX
                   </span>
                   <span className="text-[11px] text-[#ff79be]">≤ 2.00%</span>
                 </div>
@@ -644,7 +645,7 @@ export default function LandingPage() {
                     <span className="text-[#f0f0f0]">0.25%</span>
                   </div>
                   <div className="flex items-center justify-between text-[#a6a6a6]">
-                    <span>DAMM v2 Dynamic Fee</span>
+                    <span>Pool Dynamic Fee</span>
                     <span className="text-[#f0f0f0]">up to 0.40%</span>
                   </div>
                   <div className="flex items-center justify-between text-[#a6a6a6]">
@@ -668,7 +669,7 @@ export default function LandingPage() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-[#d1157a]" />
-                <span>Meteora Dynamic</span>
+                <span>Pool Dynamic Fee</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-[#f8ec1d]" />
@@ -964,7 +965,7 @@ export default function LandingPage() {
           </div>
           <p className="max-w-xl font-mono text-xs leading-relaxed text-[#a6a6a6]">
             Why serious Solana creators, communities, and autonomous AI agents
-            upgrade from rigid legacy launchpads to Printr V2 on Meteora.
+            upgrade from rigid legacy launchpads to Printr V2.
           </p>
         </div>
 
@@ -979,7 +980,7 @@ export default function LandingPage() {
                     <div className="flex items-center gap-2">
                       <PrintrLogo variant="color" className="h-5 w-auto" />
                       <span className="rounded bg-[#04aef0]/15 px-1.5 py-0.5 text-[10px] text-[#5fd4ff]">
-                        V2 · METEORA SOLANA
+                        V2 · SOLANA
                       </span>
                     </div>
                   </th>
@@ -1035,8 +1036,9 @@ export default function LandingPage() {
               </h2>
             </div>
             <p className="max-w-xl font-mono text-xs leading-relaxed text-[#a6a6a6]">
-              Powered by Solana&apos;s premier liquidity primitives, wallet standards,
-              serverless persistence, and an audit-grade Anchor PoB staking contract.
+              Powered by Solana&apos;s premier liquidity partners, wallet standards,
+              permanent metadata &amp; state, and non-custodial Proof of Belief
+              staking vaults.
             </p>
           </div>
 
@@ -1085,9 +1087,9 @@ export default function LandingPage() {
             })}
           </div>
 
-          {/* V2 Storage & Anchor PoB Architecture Callouts */}
+          {/* V2 Storage & PoB Staking Architecture Callouts */}
           <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {/* V2 Storage Architecture */}
+            {/* Permanent Metadata & State */}
             <div className="relative overflow-hidden rounded-lg border border-[#04aef0]/35 bg-[#101010] p-6">
               <div className="flex items-start gap-4">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[#04aef0]/45 bg-[#04aef0]/12 text-[#5fd4ff]">
@@ -1095,28 +1097,27 @@ export default function LandingPage() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider">
-                    <span className="text-[#5fd4ff]">V2 PERSISTENCE LAYER</span>
+                    <span className="text-[#5fd4ff]">PRINTR INFRASTRUCTURE</span>
                     <span className="text-[#525252]">·</span>
                     <span className="inline-flex items-center gap-1 text-[#00ff94]">
                       <HardDrive className="h-3 w-3" />
-                      <span>VERCEL BLOB + NEON POSTGRES</span>
+                      <span>GLOBAL CDN &amp; LIVE INDEXER</span>
                     </span>
                   </div>
                   <h3 className="mt-1.5 font-monument text-sm sm:text-base font-bold uppercase text-white">
-                    PERMANENT METAPLEX CDN &amp; SERVERLESS STATE
+                    PERMANENT METADATA &amp; STATE
                   </h3>
                   <p className="mt-2 font-mono text-xs leading-relaxed text-[#a6a6a6]">
-                    Token artwork and Metaplex-standard JSON metadata upload directly
-                    to public Vercel Blob CDN URLs (well under Metaplex&apos;s 200-byte
-                    URI limit), while live pool telemetry, Anti-Vamp locks, PoB
-                    positions, and partner outreach persist durably in Neon Serverless
-                    Postgres.
+                    Token artwork and Metaplex-standard JSON metadata are pinned on a
+                    permanent global CDN, while live bonding curve telemetry, Anti-Vamp
+                    48h locks, staking positions, and leaderboard rankings stay
+                    synchronized in real time.
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Anchor PoB Staking Architecture */}
+            {/* Proof of Belief Staking */}
             <div className="relative overflow-hidden rounded-lg border border-[#d1157a]/40 bg-[#101010] p-6">
               <div className="flex items-start gap-4">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[#d1157a]/50 bg-[#d1157a]/15 text-[#ff79be]">
@@ -1124,22 +1125,19 @@ export default function LandingPage() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider">
-                    <span className="text-[#ff79be]">ON-CHAIN STAKING ENGINE</span>
+                    <span className="text-[#ff79be]">PROOF OF BELIEF STAKING</span>
                     <span className="text-[#525252]">·</span>
-                    <span className="text-[#f8ec1d]">ANCHOR 0.31.1 RUST</span>
+                    <span className="text-[#f8ec1d]">ON-CHAIN SOLANA VAULTS</span>
                   </div>
                   <h3 className="mt-1.5 font-monument text-sm sm:text-base font-bold uppercase text-white">
-                    PROOF OF BELIEF PDA SMART CONTRACT
+                    NON-CUSTODIAL STAKING VAULTS
                   </h3>
                   <p className="mt-2 font-mono text-xs leading-relaxed text-[#a6a6a6]">
-                    Deterministic <span className="text-[#f0f0f0]">StakePool</span>,{' '}
-                    <span className="text-[#f0f0f0]">StakeVault</span>,{' '}
-                    <span className="text-[#f0f0f0]">RewardVault</span>, and{' '}
-                    <span className="text-[#f0f0f0]">StakePosition</span> PDAs enforce
-                    6 fixed lock multipliers (<span className="text-[#f8ec1d]">7d 1.0x</span>{' '}
-                    → <span className="text-[#f8ec1d]">180d 2.5x</span>), zero early
-                    unstaking, and proportional SOL reward claims directly from wallet
-                    adapter.
+                    Deterministic on-chain staking vaults enforce 6 fixed lock
+                    multipliers (<span className="text-[#f8ec1d]">7d 1.0x</span> →{' '}
+                    <span className="text-[#f8ec1d]">180d 2.5x</span>), zero early
+                    unstaking, and proportional SOL reward claims directly from your
+                    connected Solana wallet.
                   </p>
                 </div>
               </div>
@@ -1184,10 +1182,10 @@ export default function LandingPage() {
               PARTNER WITH US
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-[#a6a6a6]">
-              Embed Printr&apos;s Meteora DBC launchpad directly inside your wallet,
+              Embed Printr&apos;s token launchpad directly inside your wallet,
               trading bot, community hub, or autonomous AI agent workflow. Ship custom
-              token launches with full Proof of Belief and DAMM v2 graduation out of
-              the box.
+              bonding curve launches with full Proof of Belief staking and
+              auto-graduation to locked LP out of the box.
             </p>
 
             <div className="mt-7 space-y-3.5 font-mono">
@@ -1199,7 +1197,7 @@ export default function LandingPage() {
                 <p className="mt-1.5 text-xs leading-relaxed text-[#a6a6a6]">
                   Quote itemized Solana rent &amp; initial buy costs via{' '}
                   <span className="text-[#f0f0f0]">POST /print/quote</span> and deploy
-                  custom Meteora DBC pools programmatically via{' '}
+                  custom bonding curve tokens programmatically via{' '}
                   <span className="text-[#f0f0f0]">POST /print</span>.
                 </p>
               </div>
@@ -1219,7 +1217,7 @@ export default function LandingPage() {
               <div className="rounded-lg border border-[#2b2b2b] bg-[#101010] p-4">
                 <div className="flex items-center gap-2.5 text-xs font-semibold uppercase text-white">
                   <Layers className="h-4 w-4 text-[#f8ec1d]" />
-                  <span>METEORA DBC &amp; CO-MARKETING</span>
+                  <span>CUSTOM LAUNCHES &amp; CO-MARKETING</span>
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-[#a6a6a6]">
                   Custom fee routing splits, partner-led $PRINT points multipliers,

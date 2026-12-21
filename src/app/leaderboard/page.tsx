@@ -39,7 +39,7 @@ const DEFAULT_MILESTONES: MilestoneCard[] = [
     targetUsd: 69_000,
     pointsReward: 2_500,
     achievedCount: 4,
-    description: 'Memecoin Profile Graduation Threshold (Meteora DAMM v2)',
+    description: 'Memecoin Profile Graduation Threshold (Locked DEX LP)',
   },
   {
     label: '$100K',
@@ -147,7 +147,7 @@ export default function LeaderboardPage() {
                 $PRINT POINTS LEADERBOARD
               </h1>
               <p className="font-mono text-xs sm:text-sm text-[#a6a6a6] mt-2 max-w-2xl">
-                Earn <span className="text-[#f8ec1d] font-bold">$PRINT</span> ecosystem governance points by launching Meteora DBC curves, trading on Printr Pulse, locking Proof of Belief positions, and hitting MCAP milestones.
+                Earn <span className="text-[#f8ec1d] font-bold">$PRINT</span> ecosystem governance points by launching bonding curves, trading on Printr Pulse, locking Proof of Belief positions, and hitting MCAP milestones.
               </p>
             </div>
 
@@ -185,7 +185,7 @@ export default function LeaderboardPage() {
                   </span>
                 </div>
                 <p className="text-xs text-[#a6a6a6] mt-1">
-                  2 $PRINT pts per $1 traded across Meteora DBC bonding curves and graduated DAMM v2 pools.
+                  2 $PRINT pts per $1 traded across Printr bonding curves and graduated DEX pools.
                 </p>
               </div>
             </div>
@@ -204,7 +204,7 @@ export default function LeaderboardPage() {
                   </span>
                 </div>
                 <p className="text-xs text-[#a6a6a6] mt-1">
-                  Instant 500 $PRINT point bonus when you print a verifiable Meteora DBC token on Solana.
+                  Instant 500 $PRINT point bonus when you print a verifiable Printr token on Solana.
                 </p>
               </div>
             </div>

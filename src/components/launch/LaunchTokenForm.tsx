@@ -69,7 +69,7 @@ const FEE_CARDS: {
   { id: 'stake_pool', badge: 'Companion Vault', Icon: Sparkles },
   { id: 'dev', badge: 'On-Chain Claim', Icon: User },
   { id: 'buyback', badge: '1-Click Atomic On-Chain', Icon: Flame },
-  { id: 'liquidity_pool', badge: 'Native DAMM v2 Compounding', Icon: Layers },
+  { id: 'liquidity_pool', badge: 'LP Compounding', Icon: Layers },
   { id: 'none', badge: '0% Custom Fee', Icon: Ban },
 ];
 
@@ -590,7 +590,7 @@ export function LaunchTokenForm() {
           symbol: cleanSymbol,
           description:
             description.trim() ||
-            `${name.trim()} ($${cleanSymbol}) launched on Printr V2 via Meteora Dynamic Bonding Curve.`,
+            `${name.trim()} ($${cleanSymbol}) launched on Printr V2 on Solana.`,
           image: finalImage,
           socials,
           profileId,
@@ -669,7 +669,7 @@ export function LaunchTokenForm() {
             symbol: cleanSymbol,
             description:
               description.trim() ||
-              `${name.trim()} ($${cleanSymbol}) printed on Meteora DBC Solana.`,
+              `${name.trim()} ($${cleanSymbol}) printed on Printr Solana.`,
             image: finalImage,
             imageHash: metaData.imageHash,
             metadataUri,
@@ -757,7 +757,7 @@ export function LaunchTokenForm() {
 
   const STEP_LABELS = [
     { step: 1 as LaunchStep, label: 'Uploading Metaplex Metadata' },
-    { step: 2 as LaunchStep, label: 'Signing Meteora DBC Config & Pool Txs' },
+    { step: 2 as LaunchStep, label: 'Signing Launch & Bonding Curve Txs' },
     { step: 3 as LaunchStep, label: 'Confirming on Solana' },
     { step: 4 as LaunchStep, label: 'Registering Pool & Awarding $PRINT' },
   ];
@@ -1098,7 +1098,7 @@ export function LaunchTokenForm() {
                   <strong className="text-[#f0f0f0]">
                     {devnetStartingMcSol} SOL → {devnetGraduationMcSol} SOL
                   </strong>{' '}
-                  so you can launch, trade & graduate to DAMM v2 using free Devnet faucet SOL!
+                  so you can launch, trade &amp; graduate to locked DEX LP using free Devnet faucet SOL!
                 </span>
               </div>
             )}
@@ -1156,7 +1156,7 @@ export function LaunchTokenForm() {
                 <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#f8ec1d]">
                   <span className="flex items-center gap-1.5 font-bold">
                     <Sliders className="h-3.5 w-3.5" />
-                    Custom Meteora DBC Curve Parameters
+                    Custom Bonding Curve Parameters
                   </span>
                   <span className="text-[#757575]">
                     {isDevnetFastTest && quoteAsset === 'SOL' ? 'SOL UNITS (DEVNET)' : 'USD TARGETS'}
@@ -1294,7 +1294,7 @@ export function LaunchTokenForm() {
                       className="w-full accent-[#d1157a]"
                     />
                     <div className="mt-1 flex justify-between font-mono text-[10px] text-[#757575]">
-                      <span>Deeper DAMM v2 LP</span>
+                      <span>Deeper Locked LP</span>
                       <span>
                         Liq/MC: <strong className="text-[#f8ec1d]">{curveMath.liqToMcPct.toFixed(1)}%</strong>
                       </span>
@@ -1384,9 +1384,9 @@ export function LaunchTokenForm() {
                 <Layers className="mt-0.5 h-4 w-4 shrink-0 text-[#00ff94]" />
                 <div>
                   <strong className="text-[#00ff94]">PRINTR V2 LP COMPOUNDING NOTE:</strong> No
-                  custom fees are collected during the bonding curve phase (`0.00%`). Once your
-                  token graduates to Meteora DAMM v2, 100% of post-graduation custom fees compound
-                  natively back into pool liquidity (`MigratedCollectFeeMode.Compounding`).
+                  custom fees are collected during the bonding curve phase (0.00%). Once your token
+                  graduates to locked DEX liquidity, 100% of post-graduation custom fees compound
+                  automatically back into pool liquidity.
                 </div>
               </div>
             )}
@@ -1422,7 +1422,7 @@ export function LaunchTokenForm() {
                     <div
                       style={{ width: `${(METEORA_DYNAMIC_CURVE_FEE_BPS / 200) * 100}%` }}
                       className="bg-[#d1157a]"
-                      title="Meteora Dynamic <= 0.40%"
+                      title="Dynamic Pool Fee <= 0.40%"
                     />
                     <div
                       style={{ width: `${(activeCustomCurveBps / 200) * 100}%` }}
@@ -1445,7 +1445,7 @@ export function LaunchTokenForm() {
               {/* Post-Graduation DAMM v2 Custom Fee */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between font-mono text-[11px]">
-                  <span className="uppercase text-[#a6a6a6]">POST-GRAD DAMM v2 CUSTOM FEE</span>
+                  <span className="uppercase text-[#a6a6a6]">POST-GRAD DEX CUSTOM FEE</span>
                   <span className="font-bold text-[#f8ec1d]">
                     {(activeCustomPostGradBps / 100).toFixed(2)}%
                   </span>
@@ -1471,7 +1471,7 @@ export function LaunchTokenForm() {
                     <div
                       style={{ width: `${(METEORA_DYNAMIC_POST_GRAD_FEE_BPS / 200) * 100}%` }}
                       className="bg-[#d1157a]"
-                      title="Meteora Dynamic <= 0.40%"
+                      title="Dynamic Pool Fee <= 0.40%"
                     />
                     <div
                       style={{ width: `${(activeCustomPostGradBps / 200) * 100}%` }}
@@ -1503,12 +1503,8 @@ export function LaunchTokenForm() {
                   </span>
                 </div>
                 <p className="font-sans text-xs text-[#a6a6a6]">
-                  Taxes block-0 MEV sniper bots via Meteora{' '}
-                  <code className="font-mono text-[11px] text-[#bebebe]">
-                    FeeSchedulerExponential
-                  </code>{' '}
-                  while <code className="font-mono text-[11px] text-[#bafa77]">enableFirstSwapWithMinFee</code>{' '}
-                  lets your atomic dev buy skip the sniper tax.
+                  Taxes block-0 MEV sniper bots with automatic exponential fee decay while your
+                  atomic creator first buy executes at the standard base fee.
                 </p>
               </div>
               <button
@@ -1715,7 +1711,7 @@ export function LaunchTokenForm() {
               <div className="mb-5 rounded-lg border border-[#04aef0]/40 bg-[#101010] p-4">
                 <div className="mb-3 flex items-center justify-between font-mono text-[11px] uppercase">
                   <span className="font-bold text-[#04aef0]">
-                    METEORA DBC LAUNCH PIPELINE
+                    PRINTR LAUNCH PIPELINE
                   </span>
                   <span className="text-[#a6a6a6]">STEP {launchStep}/4</span>
                 </div>
@@ -1769,7 +1765,7 @@ export function LaunchTokenForm() {
                 {launching ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin text-[#04aef0]" />
-                    PRINTING ON METEORA SOLANA...
+                    PRINTING ON SOLANA...
                   </>
                 ) : !connected ? (
                   <>
@@ -1784,17 +1780,15 @@ export function LaunchTokenForm() {
                 ) : (
                   <>
                     <Printer className="h-4 w-4 text-[#04aef0]" />
-                    PRINT TOKEN ON METEORA SOLANA
+                    PRINT TOKEN
                   </>
                 )}
               </span>
             </button>
 
             <p className="mt-2.5 text-center font-mono text-[10px] text-[#757575]">
-              Executes real on-chain{' '}
-              <span className="text-[#bebebe]">createConfigAndPoolWithFirstBuy</span> via Meteora
-              DBC Program (<code className="text-[#04aef0]">dbcij3L...SMaqN</code>). 2 wallet
-              signatures required for custom curves.
+              Deploys your SPL token, customizable bonding curve, and optional creator first buy
+              directly on Solana. 2 wallet signatures required for custom curves.
             </p>
           </section>
         </div>
@@ -1845,7 +1839,7 @@ export function LaunchTokenForm() {
                     SOL · {network === 'devnet' ? 'DEVNET' : 'MAINNET'}
                   </span>
                   <span className="rounded-full border border-[#04aef0]/40 bg-black/75 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#04aef0] backdrop-blur">
-                    METEORA DBC
+                    BONDING CURVE
                   </span>
                 </div>
 
@@ -1889,7 +1883,7 @@ export function LaunchTokenForm() {
                   <div className="mt-1 flex justify-between font-mono text-[10px] text-[#757575]">
                     <span>0 {quoteAsset}</span>
                     <span>
-                      {curveMath.totalQuoteToGraduate.toFixed(2)} {quoteAsset} → DAMM v2
+                      {curveMath.totalQuoteToGraduate.toFixed(2)} {quoteAsset} → LOCKED LP
                     </span>
                   </div>
                 </div>
@@ -1934,10 +1928,10 @@ export function LaunchTokenForm() {
                   </div>
                 </div>
 
-                {/* Meteora DBC -> DAMM v2 On-Chain Verification Checklist */}
+                {/* Printr V2 On-Chain Verification Checklist */}
                 <div className="rounded-lg border border-[#222222] bg-[#151515] p-3">
                   <div className="mb-2 font-mono text-[10px] font-bold uppercase tracking-wider text-[#a6a6a6]">
-                    METEORA DBC → DAMM v2 VERIFICATION
+                    PRINTR V2 ON-CHAIN VERIFICATION
                   </div>
                   <ul className="space-y-1.5 font-mono text-[11px] text-[#bebebe]">
                     <li className="flex items-center gap-2">
@@ -1946,13 +1940,13 @@ export function LaunchTokenForm() {
                     </li>
                     <li className="flex items-center gap-2">
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#00ff94]" />
-                      <span>100% Permanent DAMM v2 LP Lock</span>
+                      <span>Auto-Graduate to Locked LP (100% Permanent)</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#00ff94]" />
                       <span>
                         {feeSink === 'liquidity_pool'
-                          ? 'Native DAMM v2 Fee Compounding'
+                          ? 'LP Compounding Post-Graduation'
                           : `Fee Sink: ${FEE_MODEL_INFO[feeSink].shortName}`}
                       </span>
                     </li>

@@ -340,7 +340,7 @@ export function PobStakingPanel({
 
       setStatusMsg({
         type: 'ok',
-        text: `Initialized on-chain StakePool PDA ${shortAddr(pdas.stakePool.toBase58())}!`,
+        text: `Initialized on-chain staking pool ${shortAddr(pdas.stakePool.toBase58())}!`,
         txSig: sig,
       });
       await refreshOnChainState();
@@ -350,7 +350,7 @@ export function PobStakingPanel({
         text:
           err instanceof Error
             ? err.message
-            : 'Failed to initialize on-chain Anchor StakePool',
+            : 'Failed to initialize on-chain staking pool',
       });
     } finally {
       setInitializingPool(false);
@@ -392,7 +392,7 @@ export function PobStakingPanel({
 
       setStatusMsg({
         type: 'ok',
-        text: `Deposited ${solAmt} SOL fee rewards into RewardVault PDA!`,
+        text: `Deposited ${solAmt} SOL fee rewards into the staking reward vault!`,
         txSig: sig,
       });
       await refreshOnChainState();
@@ -430,7 +430,7 @@ export function PobStakingPanel({
       if (liveAnchorMode && configuredProgramId && publicKey) {
         if (!onChainPool) {
           throw new Error(
-            'On-chain StakePool PDA is not initialized yet. Click "INITIALIZE ON-CHAIN STAKE POOL" first.'
+            'On-chain staking pool is not initialized yet. Click "INITIALIZE ON-CHAIN STAKE POOL" first.'
           );
         }
         const positionId = generateOnChainPositionId();
@@ -611,8 +611,8 @@ export function PobStakingPanel({
             <div className="font-mono text-xs">
               <span className="text-[#f0f0f0] font-bold tracking-wide">
                 {liveAnchorMode
-                  ? 'ANCHOR ON-CHAIN PoB VAULT (LIVE PDA)'
-                  : 'PRINTR COMPANION VAULT (NEON PERSISTENT) · ANCHOR CONTRACT READY'}
+                  ? 'PROOF OF BELIEF STAKING · ON-CHAIN VAULT'
+                  : 'PROOF OF BELIEF STAKING · PRINTR V2'}
               </span>
               <p className="text-[11px] text-[#bebebe] mt-0.5">
                 Fees go to stakers, not creators — creators must also stake to
@@ -634,7 +634,7 @@ export function PobStakingPanel({
               className="font-mono text-[10px] px-2.5 py-1 rounded border border-[#2b2b2b] bg-[#101010] text-[#bebebe] hover:text-[#f0f0f0] hover:border-[#3f3f3f] flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Layers className="w-3 h-3 text-[#04aef0]" />
-              CONTRACT INSPECTOR
+              VAULT DETAILS
               {inspectorOpen ? (
                 <ChevronUp className="w-3 h-3" />
               ) : (
@@ -739,23 +739,17 @@ export function PobStakingPanel({
           </div>
         )}
 
-        {/* Collapsible Anchor Contract Inspector */}
+        {/* Collapsible Staking Vault Addresses */}
         {inspectorOpen && pdaBundle && (
           <div className="rounded-md border border-[#2b2b2b] bg-[#101010] p-3 font-mono text-[11px] flex flex-col gap-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#242424] pb-2">
               <span className="text-[#f0f0f0] font-bold">
-                ANCHOR 0.31.1 CONTRACT INSPECTOR (`printr_pob_staking`)
+                STAKING VAULT ADDRESSES
               </span>
-              <span
-                className={`text-[10px] px-2 py-0.5 rounded border ${
-                  liveAnchorMode
-                    ? 'border-[#04aef0]/40 bg-[#04aef0]/10 text-[#04aef0]'
-                    : 'border-[#f8ec1d]/40 bg-[#f8ec1d]/10 text-[#f8ec1d]'
-                }`}
-              >
+              <span className="text-[10px] px-2 py-0.5 rounded border border-[#04aef0]/40 bg-[#04aef0]/10 text-[#04aef0]">
                 {liveAnchorMode
-                  ? `LIVE PROGRAM (${network.toUpperCase()})`
-                  : 'DETERMINISTIC PDA PREVIEW · SET NEXT_PUBLIC_POB_STAKING_PROGRAM_ID'}
+                  ? `ON-CHAIN VAULT (${network.toUpperCase()})`
+                  : `PRINTR V2 VAULT (${network.toUpperCase()})`}
               </span>
             </div>
 
@@ -763,28 +757,26 @@ export function PobStakingPanel({
               {[
                 {
                   key: 'program',
-                  label: 'PROGRAM ID',
-                  seed: liveAnchorMode
-                    ? 'NEXT_PUBLIC_POB_STAKING_PROGRAM_ID'
-                    : 'Reference ID (programs/printr-pob-staking)',
+                  label: 'STAKING PROGRAM',
+                  seed: 'Printr Proof of Belief Program',
                   value: pdaBundle.programId.toBase58(),
                 },
                 {
                   key: 'stakePool',
-                  label: `STAKE POOL PDA (bump ${pdaBundle.stakePoolBump})`,
-                  seed: 'seeds = [b"stake_pool", mint]',
+                  label: 'STAKE POOL PDA',
+                  seed: 'Token staking pool account',
                   value: pdaBundle.stakePool.toBase58(),
                 },
                 {
                   key: 'stakeVault',
-                  label: `SPL STAKE VAULT PDA (bump ${pdaBundle.stakeVaultBump})`,
-                  seed: 'seeds = [b"stake_vault", mint]',
+                  label: 'SPL STAKE VAULT PDA',
+                  seed: 'Locked token custody vault',
                   value: pdaBundle.stakeVault.toBase58(),
                 },
                 {
                   key: 'rewardVault',
-                  label: `SOL REWARD VAULT PDA (bump ${pdaBundle.rewardVaultBump})`,
-                  seed: 'seeds = [b"reward_vault", mint]',
+                  label: 'SOL REWARD VAULT PDA',
+                  seed: 'Accrued SOL fee distribution vault',
                   value: pdaBundle.rewardVault.toBase58(),
                 },
               ].map((item) => (
@@ -1066,7 +1058,7 @@ export function PobStakingPanel({
             >
               {submitting
                 ? liveAnchorMode
-                  ? 'SIGNING ANCHOR STAKE TX...'
+                  ? 'SIGNING STAKE TRANSACTION...'
                   : 'STAKING POSITION...'
                 : connected
                   ? liveAnchorMode

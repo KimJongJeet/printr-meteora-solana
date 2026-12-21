@@ -163,7 +163,7 @@ function RankingColumn({
                       </span>
                       {t.isMigrated && (
                         <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-[#00ff94]/15 text-[#00ff94] border border-[#00ff94]/35">
-                          DAMM V2
+                          GRADUATED
                         </span>
                       )}
                     </div>
@@ -273,13 +273,13 @@ export default function RankingsPage() {
             <div>
               <div className="font-mono text-xs text-[#04aef0] uppercase tracking-widest mb-2 flex items-center gap-2">
                 <Trophy className="w-3.5 h-3.5 text-[#edca07]" />
-                SOLANA · METEORA DBC &amp; DAMM V2 LEADERBOARD
+                SOLANA · PRINTR V2 MARKET LEADERBOARD
               </div>
               <h1 className="font-monument text-2xl sm:text-4xl font-bold uppercase tracking-tight text-white">
                 MARKET RANKINGS
               </h1>
               <p className="font-mono text-xs sm:text-sm text-[#a6a6a6] mt-2 max-w-2xl">
-                Real-time valuation and 24-hour trading velocity across Printr V2 bonding curves and graduated Meteora DAMM v2 liquidity pools.
+                Real-time valuation and 24-hour trading velocity across Printr V2 bonding curves and graduated locked liquidity pools.
               </p>
             </div>
 
@@ -318,7 +318,7 @@ export default function RankingsPage() {
               </div>
             </div>
             <div className="rounded-lg border border-[#2b2b2b] bg-[#101010]/90 px-4 py-3">
-              <div className="text-[10px] text-[#757575]">GRADUATED TO DAMM V2</div>
+              <div className="text-[10px] text-[#757575]">GRADUATED POOLS</div>
               <div className="text-lg font-bold text-[#00ff94] mt-0.5">
                 {graduatedCount} POOLS
               </div>
@@ -345,7 +345,7 @@ export default function RankingsPage() {
         />
         <RankingColumn
           title="HIGHEST 24H VOLUME"
-          subtitle="Ranked by 24-hour trading velocity across DBC & DAMM v2"
+          subtitle="Ranked by 24-hour trading velocity across bonding curves & graduated pools"
           icon={<Flame className="w-5 h-5 text-[#e84393]" />}
           tokens={topVolume}
           highlightMetric="volume"
