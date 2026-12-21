@@ -32,18 +32,26 @@ export const POB_REFERENCE_PROGRAM_ID = new PublicKey(
 );
 
 /**
- * Reads and validates `process.env.NEXT_PUBLIC_POB_STAKING_PROGRAM_ID`.
- * Returns `null` when unset or invalid so the UI falls back cleanly to the
- * Neon-backed Companion Vault while still exposing deterministic PDA previews.
+ * Reads and validates `process.env.NEXT_PUBLIC_PRINTR_PROGRAM_ID` first (the
+ * unified `printr-protocol` program), falling back to
+ * `process.env.NEXT_PUBLIC_POB_STAKING_PROGRAM_ID`.
+ * Returns `null` when unset or invalid so the UI falls back cleanly while
+ * still exposing deterministic PDA previews.
  */
 export function getPobProgramId(): PublicKey | null {
-  const raw = process.env.NEXT_PUBLIC_POB_STAKING_PROGRAM_ID?.trim();
-  if (!raw) return null;
-  try {
-    return new PublicKey(raw);
-  } catch {
-    return null;
+  const candidates = [
+    process.env.NEXT_PUBLIC_PRINTR_PROGRAM_ID?.trim(),
+    process.env.NEXT_PUBLIC_POB_STAKING_PROGRAM_ID?.trim(),
+  ];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    try {
+      return new PublicKey(raw);
+    } catch {
+      // Invalid key — try fallback env var
+    }
   }
+  return null;
 }
 
 export function isOnChainPobConfigured(): boolean {

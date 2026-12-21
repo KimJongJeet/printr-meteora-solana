@@ -9,6 +9,12 @@ import {
 import { getQuoteDecimals } from '@/lib/solana/constants';
 import { createRpcConnection } from '@/lib/solana/dbc-client';
 import { fetchPoolLiveState } from '@/lib/solana/fees';
+import { fetchSingleOnChainPoolByMintOrPool } from '@/lib/solana/live-discovery';
+import {
+  fetchOnChainPrintrLaunches,
+  isPrintrProtocolConfigured,
+  type DecodedLaunchRecord,
+} from '@/lib/solana/printr-protocol';
 import { getLiveSolPrice } from '@/lib/solana/sol-price';
 import type {
   FeeSinkModel,
@@ -91,21 +97,124 @@ export async function GET(request: NextRequest) {
       (networkParam === 'all' || t.network === targetNetwork)
   );
 
+  let dbMutated = false;
+
   if (printrNetworkTokens.length > 0) {
     const toHydrate = printrNetworkTokens.slice(0, hydrate ? 16 : 8);
     const results = await Promise.all(
       toHydrate.map((t) => hydrateOnChainToken(t, solPriceUsd))
     );
     if (results.some(Boolean)) {
-      await savePrintrDbAsync(db);
+      dbMutated = true;
     }
   }
 
-  const allRealTokens = printrNetworkTokens.map((t) => ({
-    ...t,
-    isDemo: false,
-    isOnChain: true,
-  }));
+  // Merge any on-chain printr-protocol LaunchRecord pools not yet in Neon Postgres
+  const discoveredOnChainTokens: PrintrTokenRecord[] = [];
+  if (isPrintrProtocolConfigured()) {
+    try {
+      const conn = createRpcConnection(targetNetwork);
+      const onChainLaunches = await Promise.race([
+        fetchOnChainPrintrLaunches(conn),
+        new Promise<DecodedLaunchRecord[]>((resolve) =>
+          setTimeout(() => resolve([]), 3_000)
+        ),
+      ]);
+
+      if (onChainLaunches.length > 0) {
+        const knownMints = new Set(
+          printrNetworkTokens.map((t) => t.mint.toLowerCase())
+        );
+        const knownPools = new Set(
+          printrNetworkTokens.map((t) => t.poolAddress.toLowerCase())
+        );
+        const existingDbMints = new Set(
+          db.tokens.map((t) => t.mint.toLowerCase())
+        );
+
+        const missingLaunches = onChainLaunches
+          .filter(
+            (rec) =>
+              !knownMints.has(rec.baseMint.toLowerCase()) &&
+              !knownPools.has(rec.dbcPool.toLowerCase())
+          )
+          .slice(0, 12);
+
+        if (missingLaunches.length > 0) {
+          const hydratedList = await Promise.all(
+            missingLaunches.map(async (rec) => {
+              try {
+                const hydrated = await Promise.race([
+                  fetchSingleOnChainPoolByMintOrPool(
+                    rec.baseMint,
+                    targetNetwork,
+                    solPriceUsd
+                  ),
+                  new Promise<null>((resolve) =>
+                    setTimeout(() => resolve(null), 3_500)
+                  ),
+                ]);
+                if (!hydrated) return null;
+
+                const createdAtMs =
+                  rec.createdAt > 1_000_000_000_000
+                    ? rec.createdAt
+                    : rec.createdAt > 0
+                      ? rec.createdAt * 1000
+                      : hydrated.createdAt;
+
+                const merged: PrintrTokenRecord = {
+                  ...hydrated,
+                  mint: rec.baseMint,
+                  poolAddress: rec.dbcPool || hydrated.poolAddress,
+                  configAddress: rec.dbcConfig || hydrated.configAddress,
+                  creator: rec.creator || hydrated.creator,
+                  feeSink: rec.feeSink,
+                  profileId: rec.profileId,
+                  createdAt: createdAtMs,
+                  isMigrated: rec.graduated || hydrated.isMigrated,
+                  dammV2PoolAddress: rec.dexPool || hydrated.dammV2PoolAddress,
+                  totalBurnedTokens: Math.max(
+                    hydrated.totalBurnedTokens,
+                    rec.totalTokensBurned / 1_000_000
+                  ),
+                  isDemo: false,
+                  isOnChain: true,
+                };
+                return merged;
+              } catch {
+                return null;
+              }
+            })
+          );
+
+          for (const token of hydratedList) {
+            if (!token) continue;
+            discoveredOnChainTokens.push(token);
+            if (!existingDbMints.has(token.mint.toLowerCase())) {
+              db.tokens.unshift(token);
+              existingDbMints.add(token.mint.toLowerCase());
+              dbMutated = true;
+            }
+          }
+        }
+      }
+    } catch {
+      // Gracefully fall back to Neon DB tokens if on-chain program query fails
+    }
+  }
+
+  if (dbMutated) {
+    await savePrintrDbAsync(db);
+  }
+
+  const allRealTokens = [...printrNetworkTokens, ...discoveredOnChainTokens].map(
+    (t) => ({
+      ...t,
+      isDemo: false,
+      isOnChain: true,
+    })
+  );
 
   let tokens = [...allRealTokens];
 

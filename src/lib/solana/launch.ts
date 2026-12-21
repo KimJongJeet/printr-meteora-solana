@@ -24,6 +24,12 @@ import {
 } from './constants';
 import { createDbcClient } from './dbc-client';
 import { buildPrintrCurveConfig } from './curve-presets';
+import {
+  buildRegisterLaunchIx,
+  deriveFeeRouterPda,
+  deriveLaunchRecordPda,
+  isPrintrProtocolConfigured,
+} from './printr-protocol';
 
 export interface PrintrLaunchParams {
   name: string;
@@ -68,6 +74,8 @@ export interface LaunchPrintrTokenResult {
   poolSig: string;
   initialMarketCapQuote: number;
   migrationMarketCapQuote: number;
+  launchRecordPda?: string;
+  feeRouterPda?: string;
 }
 
 export interface LaunchCostEstimate {
@@ -119,7 +127,7 @@ export async function launchPrintrToken(
     metadataUri,
     network,
     solPriceUsd,
-    feeClaimer = PRINTR_FEE_CLAIMER,
+    feeClaimer: customFeeClaimer,
     onStep,
   } = input;
 
@@ -174,6 +182,21 @@ export async function launchPrintrToken(
 
   const configKeypair = Keypair.generate();
   const baseMintKeypair = Keypair.generate();
+  const poolAddress = deriveDbcPoolAddress(
+    quoteMint,
+    baseMintKeypair.publicKey,
+    configKeypair.publicKey
+  );
+
+  const protocolEnabled = isPrintrProtocolConfigured();
+  const feeRouterPda = protocolEnabled
+    ? deriveFeeRouterPda(baseMintKeypair.publicKey)[0]
+    : undefined;
+  const launchRecordPda = protocolEnabled
+    ? deriveLaunchRecordPda(baseMintKeypair.publicKey)[0]
+    : undefined;
+  const effectiveFeeClaimer =
+    customFeeClaimer ?? feeRouterPda ?? PRINTR_FEE_CLAIMER;
 
   // Optional atomic creator first buy
   let firstBuyParam:
@@ -224,8 +247,8 @@ export async function launchPrintrToken(
     await client.partner.createConfigAndPoolWithFirstBuy({
       payer: walletPublicKey,
       config: configKeypair.publicKey,
-      feeClaimer,
-      leftoverReceiver: feeClaimer,
+      feeClaimer: effectiveFeeClaimer,
+      leftoverReceiver: effectiveFeeClaimer,
       quoteMint,
       ...curveConfig,
       preCreatePoolParam: {
@@ -246,6 +269,47 @@ export async function launchPrintrToken(
   createPoolWithFirstBuyTx.recentBlockhash = blockhash;
   createPoolWithFirstBuyTx.feePayer = walletPublicKey;
 
+  let followUpRegisterTx: Transaction | null = null;
+  if (protocolEnabled) {
+    const registerIx = await buildRegisterLaunchIx({
+      payer: walletPublicKey,
+      baseMint: baseMintKeypair.publicKey,
+      dbcPool: poolAddress,
+      dbcConfig: configKeypair.publicKey,
+      quoteMint,
+      feeSink: params.feeSink,
+      profileId: params.profileId,
+    });
+
+    const originalIxCount = createPoolWithFirstBuyTx.instructions.length;
+    createPoolWithFirstBuyTx.add(registerIx);
+
+    let fitsInAtomicTx = false;
+    try {
+      const serialized = createPoolWithFirstBuyTx.serialize({
+        requireAllSignatures: false,
+        verifySignatures: false,
+      });
+      fitsInAtomicTx = serialized.length <= 1232;
+    } catch {
+      fitsInAtomicTx = false;
+    }
+
+    if (!fitsInAtomicTx) {
+      // Revert pool tx instructions & compiled signature slots, then send register_launch as a follow-up tx
+      createPoolWithFirstBuyTx.instructions.length = originalIxCount;
+      createPoolWithFirstBuyTx.signatures = [];
+      followUpRegisterTx = new Transaction({
+        feePayer: walletPublicKey,
+        blockhash,
+        lastValidBlockHeight,
+      }).add(registerIx);
+    } else {
+      // Clear temporary unsigned slots before partialSign
+      createPoolWithFirstBuyTx.signatures = [];
+    }
+  }
+
   // Ephemeral keypairs MUST partialSign before wallet adapter signs
   createConfigTx.partialSign(configKeypair);
   createPoolWithFirstBuyTx.partialSign(baseMintKeypair);
@@ -254,15 +318,22 @@ export async function launchPrintrToken(
 
   let signedConfigTx: Transaction;
   let signedPoolTx: Transaction;
+  let signedFollowUpTx: Transaction | null = null;
 
   if (signAllTransactions) {
-    [signedConfigTx, signedPoolTx] = await signAllTransactions([
-      createConfigTx,
-      createPoolWithFirstBuyTx,
-    ]);
+    const txsToSign = followUpRegisterTx
+      ? [createConfigTx, createPoolWithFirstBuyTx, followUpRegisterTx]
+      : [createConfigTx, createPoolWithFirstBuyTx];
+    const signed = await signAllTransactions(txsToSign);
+    signedConfigTx = signed[0];
+    signedPoolTx = signed[1];
+    signedFollowUpTx = signed[2] ?? null;
   } else if (signTransaction) {
     signedConfigTx = await signTransaction(createConfigTx);
     signedPoolTx = await signTransaction(createPoolWithFirstBuyTx);
+    if (followUpRegisterTx) {
+      signedFollowUpTx = await signTransaction(followUpRegisterTx);
+    }
   } else {
     throw new Error('No wallet signing method available.');
   }
@@ -298,11 +369,16 @@ export async function launchPrintrToken(
     'confirmed'
   );
 
-  const poolAddress = deriveDbcPoolAddress(
-    quoteMint,
-    baseMintKeypair.publicKey,
-    configKeypair.publicKey
-  );
+  if (signedFollowUpTx) {
+    const registerSig = await connection.sendRawTransaction(
+      signedFollowUpTx.serialize(),
+      { skipPreflight: false, preflightCommitment: 'confirmed' }
+    );
+    await connection.confirmTransaction(
+      { signature: registerSig, blockhash, lastValidBlockHeight },
+      'confirmed'
+    );
+  }
 
   onStep?.('done');
 
@@ -314,5 +390,7 @@ export async function launchPrintrToken(
     poolSig,
     initialMarketCapQuote,
     migrationMarketCapQuote,
+    launchRecordPda: launchRecordPda?.toBase58(),
+    feeRouterPda: feeRouterPda?.toBase58(),
   };
 }

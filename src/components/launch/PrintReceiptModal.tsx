@@ -18,8 +18,10 @@ import type {
   QuoteAssetSymbol,
   SolanaNetwork,
 } from '@/types/printr';
+import { PublicKey } from '@solana/web3.js';
 import { FeeModelBadge } from '@/components/brand/PrintrLogo';
 import { getExplorerUrl } from '@/lib/solana/constants';
+import { deriveFeeRouterPda } from '@/lib/solana/printr-protocol';
 
 export interface LaunchReceiptData {
   name: string;
@@ -28,6 +30,8 @@ export interface LaunchReceiptData {
   mint: string;
   poolAddress: string;
   configAddress: string;
+  feeRouterPda?: string;
+  launchRecordPda?: string;
   configSig: string;
   poolSig: string;
   network: SolanaNetwork;
@@ -84,6 +88,41 @@ export function PrintReceiptModal({
     minute: '2-digit',
     second: '2-digit',
   });
+
+  const feeRouterAddress = (() => {
+    if (receipt.feeRouterPda) return receipt.feeRouterPda;
+    try {
+      return deriveFeeRouterPda(new PublicKey(receipt.mint))[0].toBase58();
+    } catch {
+      return null;
+    }
+  })();
+
+  const onChainRows = [
+    { key: 'mint', label: 'MINT ADDRESS', val: receipt.mint, type: 'address' as const },
+    {
+      key: 'pool',
+      label: 'POOL ADDRESS',
+      val: receipt.poolAddress,
+      type: 'address' as const,
+    },
+    {
+      key: 'config',
+      label: 'CURVE CONFIG',
+      val: receipt.configAddress,
+      type: 'address' as const,
+    },
+    ...(feeRouterAddress
+      ? [
+          {
+            key: 'feeRouter',
+            label: 'FEE ROUTER',
+            val: feeRouterAddress,
+            type: 'address' as const,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div
@@ -167,21 +206,7 @@ export function PrintReceiptModal({
                 ON-CHAIN PRINTR DEPLOYMENT
               </div>
 
-              {[
-                { key: 'mint', label: 'MINT ADDRESS', val: receipt.mint, type: 'address' as const },
-                {
-                  key: 'pool',
-                  label: 'POOL ADDRESS',
-                  val: receipt.poolAddress,
-                  type: 'address' as const,
-                },
-                {
-                  key: 'config',
-                  label: 'CURVE CONFIG',
-                  val: receipt.configAddress,
-                  type: 'address' as const,
-                },
-              ].map((row) => (
+              {onChainRows.map((row) => (
                 <div
                   key={row.key}
                   className="flex items-center justify-between gap-2 rounded border border-[#222222] bg-[#151515] px-2.5 py-1.5"

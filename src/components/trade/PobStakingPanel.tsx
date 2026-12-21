@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   Sparkles,
   Unlock,
+  Zap,
 } from 'lucide-react';
 import {
   POB_LOCK_TIERS,
@@ -47,6 +48,11 @@ import {
   type OnChainStakePoolState,
   type OnChainStakePositionState,
 } from '@/lib/solana/pob-staking';
+import {
+  buildRouteFeesToPobTx,
+  deriveFeeRouterPda,
+  isPrintrProtocolConfigured,
+} from '@/lib/solana/printr-protocol';
 
 interface PobStakingPanelProps {
   token: PrintrTokenRecord;
@@ -110,6 +116,7 @@ export function PobStakingPanel({
   const [submitting, setSubmitting] = useState(false);
   const [initializingPool, setInitializingPool] = useState(false);
   const [depositingRewards, setDepositingRewards] = useState(false);
+  const [routingFees, setRoutingFees] = useState(false);
   const [depositSolStr, setDepositSolStr] = useState('0.05');
   const [busyPositionId, setBusyPositionId] = useState<string | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
@@ -120,8 +127,9 @@ export function PobStakingPanel({
     txSig?: string;
   } | null>(null);
 
-  // Anchor on-chain PoB state
+  // On-chain Proof-of-Belief vault state
   const configuredProgramId = useMemo(() => getPobProgramId(), []);
+  const protocolConfigured = useMemo(() => isPrintrProtocolConfigured(), []);
   const liveAnchorMode = Boolean(isOnChainPobConfigured() && token.isOnChain);
 
   const pdaBundle = useMemo(() => {
@@ -130,6 +138,17 @@ export function PobStakingPanel({
         token.mint,
         configuredProgramId ?? POB_REFERENCE_PROGRAM_ID
       );
+    } catch {
+      return null;
+    }
+  }, [token.mint, configuredProgramId]);
+
+  const feeRouterPda = useMemo(() => {
+    try {
+      return deriveFeeRouterPda(
+        new PublicKey(token.mint),
+        configuredProgramId ?? undefined
+      )[0];
     } catch {
       return null;
     }
@@ -354,6 +373,66 @@ export function PobStakingPanel({
       });
     } finally {
       setInitializingPool(false);
+    }
+  };
+
+  // Permissionless crank: route accrued SOL fees from Fee Router PDA into Reward Vault PDA
+  const handleRouteFeesToStakers = async () => {
+    setStatusMsg(null);
+    if (!connected || !publicKey) {
+      setVisible(true);
+      return;
+    }
+    if (!protocolConfigured) return;
+
+    setRoutingFees(true);
+    try {
+      const tx = await buildRouteFeesToPobTx({
+        connection,
+        mint: new PublicKey(token.mint),
+        cranker: publicKey,
+        programId: configuredProgramId ?? undefined,
+      });
+      let blockhash = tx.recentBlockhash;
+      let lastValidBlockHeight = tx.lastValidBlockHeight;
+      if (!blockhash || lastValidBlockHeight === undefined) {
+        const latest = await connection.getLatestBlockhash('confirmed');
+        blockhash = latest.blockhash;
+        lastValidBlockHeight = latest.lastValidBlockHeight;
+        tx.recentBlockhash = blockhash;
+        tx.lastValidBlockHeight = lastValidBlockHeight;
+      }
+      if (!tx.feePayer) {
+        tx.feePayer = publicKey;
+      }
+
+      const sig = await sendTransaction(tx, connection);
+      await connection.confirmTransaction(
+        {
+          signature: sig,
+          blockhash,
+          lastValidBlockHeight,
+        },
+        'confirmed'
+      );
+
+      setStatusMsg({
+        type: 'ok',
+        text: 'Routed accrued SOL fees from Fee Router into the staker reward vault!',
+        txSig: sig,
+      });
+      await refreshOnChainState();
+      onRefresh();
+    } catch (err) {
+      setStatusMsg({
+        type: 'err',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Failed to route fees to stakers',
+      });
+    } finally {
+      setRoutingFees(false);
     }
   };
 
@@ -717,10 +796,30 @@ export function PobStakingPanel({
                     SYNCING RPC...
                   </span>
                 ) : onChainPool ? (
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-[#1a3102] border border-[#4ec217]/50 text-[#bafa77]">
-                    POOL ACTIVE · {onChainPool.rewardVaultBalanceSol.toFixed(4)}{' '}
-                    SOL VAULT
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-[#1a3102] border border-[#4ec217]/50 text-[#bafa77]">
+                      POOL ACTIVE · {onChainPool.rewardVaultBalanceSol.toFixed(4)}{' '}
+                      SOL VAULT
+                    </span>
+                    {protocolConfigured && (
+                      <button
+                        type="button"
+                        disabled={
+                          routingFees || onChainPool.totalWeightedStakeRaw === 0n
+                        }
+                        onClick={handleRouteFeesToStakers}
+                        title={
+                          onChainPool.totalWeightedStakeRaw === 0n
+                            ? 'Requires at least one active stake position'
+                            : 'Sweep accrued SOL from Fee Router PDA into the Reward Vault'
+                        }
+                        className="text-[10px] px-2.5 py-1 rounded border border-[#04aef0]/60 bg-[#04aef0]/15 text-[#04aef0] font-bold hover:bg-[#04aef0]/25 disabled:opacity-40 flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <Zap className="w-3 h-3" />
+                        {routingFees ? 'ROUTING FEES...' : 'ROUTE FEES TO STAKERS'}
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   <button
                     type="button"
@@ -779,6 +878,16 @@ export function PobStakingPanel({
                   seed: 'Accrued SOL fee distribution vault',
                   value: pdaBundle.rewardVault.toBase58(),
                 },
+                ...(feeRouterPda
+                  ? [
+                      {
+                        key: 'feeRouter',
+                        label: 'FEE ROUTER PDA',
+                        seed: 'Immutable on-chain fee routing vault',
+                        value: feeRouterPda.toBase58(),
+                      },
+                    ]
+                  : []),
               ].map((item) => (
                 <div
                   key={item.key}
@@ -819,30 +928,56 @@ export function PobStakingPanel({
             </div>
 
             {liveAnchorMode && onChainPool && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#242424]">
-                <div className="text-[10px] text-[#a6a6a6]">
-                  DEPOSIT SOL FEES DIRECTLY INTO REWARD VAULT PDA (DISTRIBUTES TO{' '}
-                  {onChainPool.openPositions.toString()} STAKERS):
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min="0.001"
-                    step="0.01"
-                    value={depositSolStr}
-                    onChange={(e) => setDepositSolStr(e.target.value)}
-                    className="w-24 rounded border border-[#2b2b2b] bg-[#191919] px-2 py-1 text-xs text-[#f0f0f0] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={
-                      depositingRewards || onChainPool.totalWeightedStakeRaw === 0n
-                    }
-                    onClick={handleDepositRewards}
-                    className="px-2.5 py-1 rounded border border-[#4ec217]/50 bg-[#1a3102]/70 text-[#bafa77] hover:bg-[#1a3102] disabled:opacity-40 text-[10px] font-bold cursor-pointer"
-                  >
-                    {depositingRewards ? 'DEPOSITING...' : 'DEPOSIT SOL REWARDS'}
-                  </button>
+              <div className="flex flex-col gap-2.5 pt-2 border-t border-[#242424]">
+                {protocolConfigured && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#242424]/70">
+                    <div className="text-[10px] text-[#a6a6a6]">
+                      PERMISSIONLESS FEE ROUTER CRANK (SWEEPS FEE ROUTER SOL INTO
+                      STAKER REWARD VAULT):
+                    </div>
+                    <button
+                      type="button"
+                      disabled={
+                        routingFees || onChainPool.totalWeightedStakeRaw === 0n
+                      }
+                      onClick={handleRouteFeesToStakers}
+                      title={
+                        onChainPool.totalWeightedStakeRaw === 0n
+                          ? 'Requires at least one active stake position'
+                          : 'Sweep accrued SOL from Fee Router PDA into the Reward Vault'
+                      }
+                      className="px-2.5 py-1 rounded border border-[#04aef0]/60 bg-[#04aef0]/15 text-[#04aef0] hover:bg-[#04aef0]/25 disabled:opacity-40 text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <Zap className="w-3 h-3" />
+                      {routingFees ? 'ROUTING FEES...' : 'ROUTE FEES TO STAKERS'}
+                    </button>
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-[10px] text-[#a6a6a6]">
+                    DEPOSIT SOL FEES DIRECTLY INTO REWARD VAULT PDA (DISTRIBUTES TO{' '}
+                    {onChainPool.openPositions.toString()} STAKERS):
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="0.001"
+                      step="0.01"
+                      value={depositSolStr}
+                      onChange={(e) => setDepositSolStr(e.target.value)}
+                      className="w-24 rounded border border-[#2b2b2b] bg-[#191919] px-2 py-1 text-xs text-[#f0f0f0] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={
+                        depositingRewards || onChainPool.totalWeightedStakeRaw === 0n
+                      }
+                      onClick={handleDepositRewards}
+                      className="px-2.5 py-1 rounded border border-[#4ec217]/50 bg-[#1a3102]/70 text-[#bafa77] hover:bg-[#1a3102] disabled:opacity-40 text-[10px] font-bold cursor-pointer"
+                    >
+                      {depositingRewards ? 'DEPOSITING...' : 'DEPOSIT SOL REWARDS'}
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
