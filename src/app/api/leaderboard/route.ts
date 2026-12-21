@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { getPrintrDb } from '@/lib/store/registry';
+import { getPrintrDbAsync } from '@/lib/store/registry';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const db = getPrintrDb();
+  const db = await getPrintrDbAsync();
 
   const pointsLeaderboard = [...db.leaderboard]
     .sort((a, b) => b.points - a.points)

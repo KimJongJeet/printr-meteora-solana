@@ -25,6 +25,11 @@ import {
   PLATFORM_CURVE_FEE_BPS,
   PLATFORM_POST_GRAD_FEE_BPS,
 } from '@/lib/solana/constants';
+import {
+  isNeonConfigured,
+  loadStateFromNeon,
+  saveStateToNeon,
+} from '@/lib/storage/neon-db';
 
 export interface OhlcvCandle {
   time: number; // unix seconds
@@ -1000,8 +1005,11 @@ function createInitialSeedDatabase(): PrintrDatabase {
 }
 
 // Keep a singleton in globalThis so Next.js hot reloads & Route Handlers share state cleanly
+const NEON_CACHE_TTL_MS = 3_000;
+
 const globalForPrintr = globalThis as unknown as {
   __printrDb?: PrintrDatabase;
+  __printrDbLoadedAt?: number;
 };
 
 function loadDbFromDisk(): PrintrDatabase | null {
@@ -1046,7 +1054,60 @@ export function getPrintrDb(): PrintrDatabase {
 
 export function savePrintrDb(db: PrintrDatabase): void {
   globalForPrintr.__printrDb = db;
+  globalForPrintr.__printrDbLoadedAt = 0;
   persistDbToDisk(db);
+}
+
+/**
+ * Loads the latest PrintrDatabase, preferring Neon Serverless Postgres when configured.
+ * Uses a short 3-second memory cache TTL (invalidated on every save) and automatically seeds
+ * Neon on first boot when the 'main' state row does not yet exist.
+ */
+export async function getPrintrDbAsync(
+  forceRefresh = false
+): Promise<PrintrDatabase> {
+  if (isNeonConfigured()) {
+    const now = Date.now();
+    const cachedAt = globalForPrintr.__printrDbLoadedAt ?? 0;
+    if (
+      !forceRefresh &&
+      globalForPrintr.__printrDb &&
+      cachedAt > 0 &&
+      now - cachedAt < NEON_CACHE_TTL_MS
+    ) {
+      return globalForPrintr.__printrDb;
+    }
+
+    const remote = await loadStateFromNeon();
+    if (remote) {
+      globalForPrintr.__printrDb = remote;
+      globalForPrintr.__printrDbLoadedAt = Date.now();
+      return remote;
+    }
+
+    // First boot (or empty table): seed Neon from local/initial database
+    const seeded = getPrintrDb();
+    await saveStateToNeon(seeded);
+    globalForPrintr.__printrDb = seeded;
+    globalForPrintr.__printrDbLoadedAt = Date.now();
+    return seeded;
+  }
+
+  return getPrintrDb();
+}
+
+/**
+ * Saves PrintrDatabase to memory + local disk fallback AND durably upserts 'main' in Neon Postgres.
+ * Invalidates the short memory cache TTL on every write.
+ */
+export async function savePrintrDbAsync(db: PrintrDatabase): Promise<void> {
+  globalForPrintr.__printrDb = db;
+  globalForPrintr.__printrDbLoadedAt = 0;
+  persistDbToDisk(db);
+
+  if (isNeonConfigured()) {
+    await saveStateToNeon(db);
+  }
 }
 
 export function computeImageHash(imageInput: string): string {
@@ -1124,9 +1185,10 @@ export function syncAntiVampLock(
 
 export function checkAntiVampLock(
   symbol?: string,
-  imageHash?: string
+  imageHash?: string,
+  dbOverride?: PrintrDatabase
 ): { locked: boolean; lock?: AntiVampLock } {
-  const db = getPrintrDb();
+  const db = dbOverride ?? getPrintrDb();
   const now = Date.now();
   const cleanSymbol = symbol?.trim().replace(/^\$/, '').toUpperCase();
 
@@ -1141,6 +1203,14 @@ export function checkAntiVampLock(
     return { locked: true, lock: match };
   }
   return { locked: false };
+}
+
+export async function checkAntiVampLockAsync(
+  symbol?: string,
+  imageHash?: string
+): Promise<{ locked: boolean; lock?: AntiVampLock }> {
+  const db = await getPrintrDbAsync();
+  return checkAntiVampLock(symbol, imageHash, db);
 }
 
 export interface RegisterNewPoolInput {
@@ -1173,8 +1243,10 @@ export interface RegisterNewPoolInput {
   txSignature?: string;
 }
 
-export function registerNewPool(input: RegisterNewPoolInput): PrintrTokenRecord {
-  const db = getPrintrDb();
+function applyNewPoolToDb(
+  db: PrintrDatabase,
+  input: RegisterNewPoolInput
+): PrintrTokenRecord {
   const now = Date.now();
   const solUsd = input.solPriceUsd && input.solPriceUsd > 1 ? input.solPriceUsd : 165;
 
@@ -1263,7 +1335,22 @@ export function registerNewPool(input: RegisterNewPoolInput): PrintrTokenRecord 
   // Award 500 $PRINT points for launching a real Meteora DBC token
   awardPrintrPoints(db, input.creator, 500, { launchedDelta: 1 });
 
+  return record;
+}
+
+export function registerNewPool(input: RegisterNewPoolInput): PrintrTokenRecord {
+  const db = getPrintrDb();
+  const record = applyNewPoolToDb(db, input);
   savePrintrDb(db);
+  return record;
+}
+
+export async function registerNewPoolAsync(
+  input: RegisterNewPoolInput
+): Promise<PrintrTokenRecord> {
+  const db = await getPrintrDbAsync();
+  const record = applyNewPoolToDb(db, input);
+  await savePrintrDbAsync(db);
   return record;
 }
 

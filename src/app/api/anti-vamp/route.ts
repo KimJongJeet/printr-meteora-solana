@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { checkAntiVampLock } from '@/lib/store/registry';
+import { checkAntiVampLockAsync } from '@/lib/store/registry';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +12,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ locked: false });
   }
 
-  const result = checkAntiVampLock(symbol, imageHash);
+  const result = await checkAntiVampLockAsync(symbol, imageHash);
   return NextResponse.json(result);
 }

@@ -31,6 +31,7 @@ const NAV_LINKS = [
   { href: '/pulse', label: 'Pulse' },
   { href: '/rankings', label: 'Rankings' },
   { href: '/leaderboard', label: 'Leaderboard' },
+  { href: '/landing', label: 'About' },
 ] as const;
 
 const DBC_PROGRAM_ID = 'dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN';
@@ -136,7 +137,7 @@ export function Navbar() {
     <header className="sticky top-0 z-50 h-20 w-full border-b border-[#2b2b2b] bg-[#0a0a0a]/92 backdrop-blur-md">
       <nav className="mx-auto flex h-full w-full max-w-[1920px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 font-mono">
         {/* Left: Brand Logo + Expanding Bracket Nav Links */}
-        <div className="flex items-center gap-6 xl:gap-8 min-w-0">
+        <div className="flex items-center gap-4 xl:gap-7 min-w-0">
           <Link
             href="/"
             className="shrink-0 flex items-center transition-transform hover:scale-[1.02] active:scale-[0.99]"
@@ -145,7 +146,7 @@ export function Navbar() {
             <PrintrLogo variant="color" className="h-9 w-auto sm:h-10" />
           </Link>
 
-          <div className="hidden lg:flex items-center gap-4 xl:gap-6">
+          <div className="hidden lg:flex items-center gap-2.5 xl:gap-5">
             {NAV_LINKS.map((item) => {
               const isActive =
                 item.href === '/'

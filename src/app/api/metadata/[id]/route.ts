@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getPrintrDb } from '@/lib/store/registry';
+import { getPrintrDbAsync } from '@/lib/store/registry';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,7 +8,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const db = getPrintrDb();
+  const db = await getPrintrDbAsync();
   const record = db.metadata[id];
 
   if (!record) {

@@ -3,8 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   awardPrintrPoints,
   generateOhlcvForToken,
-  getPrintrDb,
-  savePrintrDb,
+  getPrintrDbAsync,
+  savePrintrDbAsync,
   syncAntiVampLock,
 } from '@/lib/store/registry';
 import { getQuoteDecimals } from '@/lib/solana/constants';
@@ -24,7 +24,7 @@ export async function GET(
   context: { params: Promise<{ mint: string }> }
 ) {
   const { mint } = await context.params;
-  const db = getPrintrDb();
+  const db = await getPrintrDbAsync();
   const solPriceParam = Number(
     request.nextUrl.searchParams.get('solPriceUsd') ?? '0'
   );
@@ -66,7 +66,7 @@ export async function GET(
         }
         token.unclaimedCreatorFeeQuote = live.unclaimedCreatorQuoteFee;
         token.totalFeesGeneratedQuote = live.totalTradingQuoteFee;
-        savePrintrDb(db);
+        await savePrintrDbAsync(db);
       }
     } catch {
       // Serve cached registry metrics gracefully if RPC times out
@@ -112,7 +112,7 @@ export async function POST(
 ) {
   try {
     const { mint } = await context.params;
-    const db = getPrintrDb();
+    const db = await getPrintrDbAsync();
     const token = db.tokens.find(
       (t) => t.mint === mint || t.poolAddress === mint
     );
@@ -296,7 +296,7 @@ export async function POST(
         volumeDeltaUsd: usdValue,
       });
 
-      savePrintrDb(db);
+      await savePrintrDbAsync(db);
       return NextResponse.json({ token, trade });
     }
 
@@ -341,7 +341,7 @@ export async function POST(
 
       db.burns.unshift(burn);
       awardPrintrPoints(db, executor, 250, { volumeDeltaUsd: usdValue });
-      savePrintrDb(db);
+      await savePrintrDbAsync(db);
 
       return NextResponse.json({ token, burn });
     }
@@ -367,7 +367,7 @@ export async function POST(
       };
 
       db.comments.unshift(comment);
-      savePrintrDb(db);
+      await savePrintrDbAsync(db);
       return NextResponse.json({ comment }, { status: 201 });
     }
 
@@ -387,7 +387,7 @@ export async function POST(
         awardPrintrPoints(db, body.payer, 1000);
       }
 
-      savePrintrDb(db);
+      await savePrintrDbAsync(db);
       return NextResponse.json({ token });
     }
 

@@ -53,6 +53,7 @@ export function Footer() {
             </Link>
 
             <div className="flex flex-wrap items-center gap-4">
+              <BracketLink href="/landing" label="About" />
               <BracketLink href="/#terms" label="Terms" />
               <BracketLink href="/#privacy" label="Privacy" />
               <BracketLink href="https://docs.meteora.ag/" label="Docs" external />

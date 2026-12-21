@@ -1,9 +1,13 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  isBlobConfigured,
+  uploadTokenAssetsToBlob,
+} from '@/lib/storage/blob';
+import {
   computeImageHash,
-  getPrintrDb,
-  savePrintrDb,
+  getPrintrDbAsync,
+  savePrintrDbAsync,
   type StoredMetadataRecord,
 } from '@/lib/store/registry';
 import type { TokenSocials } from '@/types/printr';
@@ -52,12 +56,48 @@ export async function POST(request: NextRequest) {
       attributes.push({ trait_type: 'Quote Asset', value: body.quoteAsset });
     }
 
+    // Upload image + Metaplex JSON to permanent Vercel Blob CDN when configured
+    let uri = '';
+    let finalImageUrl = image;
+    let storage: 'vercel-blob' | 'api-fallback' = 'api-fallback';
+
+    if (isBlobConfigured()) {
+      try {
+        const uploaded = await uploadTokenAssetsToBlob({
+          id,
+          name,
+          symbol,
+          description,
+          image,
+          socials: body.socials,
+          attributes,
+        });
+        uri = uploaded.metadataUri;
+        finalImageUrl = uploaded.imageUrl;
+        storage = uploaded.storage;
+      } catch (blobErr) {
+        console.warn(
+          '[printr/api/metadata] Vercel Blob upload failed, falling back to local metadata route:',
+          blobErr instanceof Error ? blobErr.message : String(blobErr)
+        );
+      }
+    }
+
+    // Fallback to Metaplex-safe API route URI (< 200 bytes)
+    if (!uri) {
+      const origin = request.nextUrl.origin || 'http://localhost:3000';
+      uri = `${origin}/api/metadata/${id}`;
+      if (new TextEncoder().encode(uri).length >= 200) {
+        uri = `/api/metadata/${id}`;
+      }
+    }
+
     const record: StoredMetadataRecord = {
       id,
       name,
       symbol,
       description,
-      image: image || '',
+      image: finalImageUrl || '',
       imageHash,
       external_url: body.socials?.website || 'https://printr.money',
       socials: body.socials,
@@ -65,21 +105,16 @@ export async function POST(request: NextRequest) {
       createdAt: Date.now(),
     };
 
-    const db = getPrintrDb();
+    const db = await getPrintrDbAsync();
     db.metadata[id] = record;
-    savePrintrDb(db);
-
-    // Build Metaplex-safe URI guaranteed strictly < 200 bytes
-    const origin = request.nextUrl.origin || 'http://localhost:3000';
-    let uri = `${origin}/api/metadata/${id}`;
-    if (new TextEncoder().encode(uri).length >= 200) {
-      uri = `/api/metadata/${id}`;
-    }
+    await savePrintrDbAsync(db);
 
     return NextResponse.json({
       id,
       uri,
+      imageUrl: finalImageUrl,
       imageHash,
+      storage,
     });
   } catch (err) {
     const message =

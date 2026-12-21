@@ -3,8 +3,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   awardPrintrPoints,
   getLockMultiplier,
-  getPrintrDb,
-  savePrintrDb,
+  getPrintrDbAsync,
+  savePrintrDbAsync,
+  type PrintrDatabase,
 } from '@/lib/store/registry';
 import type { StakingLockDays, StakingPositionRecord } from '@/types/printr';
 
@@ -12,8 +13,7 @@ export const dynamic = 'force-dynamic';
 
 const VALID_LOCK_DAYS: StakingLockDays[] = [7, 14, 30, 60, 90, 180];
 
-function recalculateStakedSupplyPct(mint: string): void {
-  const db = getPrintrDb();
+function recalculateStakedSupplyPct(db: PrintrDatabase, mint: string): void {
   const token = db.tokens.find((t) => t.mint === mint);
   if (!token) return;
 
@@ -27,7 +27,7 @@ function recalculateStakedSupplyPct(mint: string): void {
 }
 
 export async function GET(request: NextRequest) {
-  const db = getPrintrDb();
+  const db = await getPrintrDbAsync();
   const params = request.nextUrl.searchParams;
   const mint = (params.get('mint') ?? '').trim();
   const owner = (params.get('owner') ?? '').trim();
@@ -78,7 +78,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const db = getPrintrDb();
+    const db = await getPrintrDbAsync();
     const body = (await request.json()) as {
       action?: 'stake' | 'claim' | 'unstake';
       mint?: string;
@@ -143,14 +143,14 @@ export async function POST(request: NextRequest) {
       };
 
       db.stakingPositions.unshift(position);
-      recalculateStakedSupplyPct(token.mint);
+      recalculateStakedSupplyPct(db, token.mint);
 
       const stakedUsd = Number((amount * token.priceUsd).toFixed(2));
       awardPrintrPoints(db, owner, Math.max(50, Math.round(stakedUsd * multiplier)), {
         stakedDeltaUsd: stakedUsd,
       });
 
-      savePrintrDb(db);
+      await savePrintrDbAsync(db);
       return NextResponse.json({ position, token }, { status: 201 });
     }
 
@@ -171,7 +171,7 @@ export async function POST(request: NextRequest) {
       );
       position.claimableQuote = 0;
 
-      savePrintrDb(db);
+      await savePrintrDbAsync(db);
       return NextResponse.json({ position, claimedQuote: claimed });
     }
 
@@ -205,8 +205,8 @@ export async function POST(request: NextRequest) {
       position.claimableQuote = 0;
       position.closed = true;
 
-      recalculateStakedSupplyPct(position.mint);
-      savePrintrDb(db);
+      recalculateStakedSupplyPct(db, position.mint);
+      await savePrintrDbAsync(db);
 
       return NextResponse.json({
         position,

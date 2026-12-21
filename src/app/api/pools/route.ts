@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  checkAntiVampLock,
-  getPrintrDb,
-  registerNewPool,
-  savePrintrDb,
+  checkAntiVampLockAsync,
+  getPrintrDbAsync,
+  registerNewPoolAsync,
+  savePrintrDbAsync,
   type RegisterNewPoolInput,
 } from '@/lib/store/registry';
 import { getQuoteDecimals } from '@/lib/solana/constants';
@@ -53,7 +53,7 @@ async function hydrateOnChainToken(
 }
 
 export async function GET(request: NextRequest) {
-  const db = getPrintrDb();
+  const db = await getPrintrDbAsync();
   const params = request.nextUrl.searchParams;
 
   const network = params.get('network') as SolanaNetwork | 'all' | null;
@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
         onChainPools.map((t) => hydrateOnChainToken(t, solPriceUsd))
       );
       if (results.some(Boolean)) {
-        savePrintrDb(db);
+        await savePrintrDbAsync(db);
       }
     }
   }
@@ -199,7 +199,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Enforce 48h Anti-Vamp lock before registering
-    const antiVamp = checkAntiVampLock(body.symbol, body.imageHash);
+    const antiVamp = await checkAntiVampLockAsync(body.symbol, body.imageHash);
     if (antiVamp.locked) {
       return NextResponse.json(
         {
@@ -210,7 +210,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const token = registerNewPool(body);
+    const token = await registerNewPoolAsync(body);
     return NextResponse.json(
       {
         token,

@@ -1,0 +1,21 @@
+[package]
+name = "printr-pob-staking"
+version = "0.1.0"
+description = "Printr V2 Proof-of-Belief (PoB) time-locked SPL staking and SOL fee distribution Anchor program"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "printr_pob_staking"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+
+[dependencies]
+anchor-lang = "0.31.1"
+anchor-spl = "0.31.1"
