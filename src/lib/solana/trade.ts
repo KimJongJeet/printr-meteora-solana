@@ -1,4 +1,9 @@
-import { Connection, PublicKey, Transaction } from '@solana/web3.js';
+import {
+  ComputeBudgetProgram,
+  Connection,
+  PublicKey,
+  Transaction,
+} from '@solana/web3.js';
 import {
   createBurnInstruction,
   getAssociatedTokenAddressSync,
@@ -259,6 +264,10 @@ export async function buildBuybackAndBurnTx(
   }
 
   const combinedTx = new Transaction();
+  // Reserve 350k CU so claim + swap2 + SPL burn never hits Solana's 200k default CU cap
+  combinedTx.add(
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 350_000 })
+  );
 
   // Step 1: Claim accrued creator trading fees from DBC pool
   if (includedFeeClaim) {

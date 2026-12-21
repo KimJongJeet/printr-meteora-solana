@@ -6,6 +6,7 @@ out/
 .data/
 data/
 .vercel/
+programs/**/target/
 tsconfig.tsbuildinfo
 *.log
 

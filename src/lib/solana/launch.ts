@@ -139,7 +139,7 @@ export async function launchPrintrToken(
 
   // Convert USD market caps into quote-token units (or Devnet Fast-Test SOL equivalents)
   const profilePreset = LAUNCH_PROFILES[params.profileId] ?? LAUNCH_PROFILES.memecoin;
-  const safeSolPrice = solPriceUsd > 1 ? solPriceUsd : 165;
+  const safeSolPrice = solPriceUsd > 1 ? solPriceUsd : 60;
 
   let initialMarketCapQuote: number;
   let migrationMarketCapQuote: number;
@@ -276,6 +276,17 @@ export async function launchPrintrToken(
     { signature: configSig, blockhash, lastValidBlockHeight },
     'confirmed'
   );
+
+  // Wait briefly for the newly created config account to propagate across RPC nodes
+  // before running preflight simulation on createPoolWithFirstBuyTx.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const cfgInfo = await connection.getAccountInfo(
+      configKeypair.publicKey,
+      'confirmed'
+    );
+    if (cfgInfo) break;
+    await new Promise((r) => setTimeout(r, 500));
+  }
 
   onStep?.('confirming_pool');
   const poolSig = await connection.sendRawTransaction(
